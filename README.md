@@ -4,6 +4,8 @@ Editor de imágenes en el navegador construido con Next.js 15 + React. Sin backe
 
 **En vivo:** https://editor-imagenes-next.vercel.app (deploy automático en cada push a `main` vía GitHub).
 
+Es una **PWA instalable**: en Chrome/Edge aparece «Instalar» en la barra de direcciones y funciona sin conexión tras la primera visita. Archivos: `public/manifest.webmanifest`, iconos en `public/icons/`, service worker en `public/sw.js` (registrado solo en producción por `components/RegisterSW.tsx`).
+
 ## Desarrollo
 
 ```bash
