@@ -252,6 +252,16 @@ function updateStatus(){
   $("stSize").textContent = canvasW+" × "+canvasH+" px";
   const l=sel();
   $("stSel").innerHTML = l ? "Capa: <b>"+escapeHtml(l.name)+"</b> · "+Math.round(l.w)+"×"+Math.round(l.h)+" · "+Math.round(l.x)+","+Math.round(l.y) : "";
+  const bar=$("selBar");
+  if(bar){
+    if(l && !crop){
+      bar.style.display="flex";
+      $("selBarName").textContent=l.name;
+      $("selCrop").style.display=(l.type==="image" && !l.locked)?"":"none";
+    } else {
+      bar.style.display="none";
+    }
+  }
 }
 function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 
@@ -277,9 +287,9 @@ function renderLayers(){
     d.draggable=true; d.dataset.id=l.id;
     d.innerHTML='<span class="thumb">'+thumbHtml(l)+'</span>'+
       '<input class="name" value="'+escapeHtml(l.name)+'" title="Nombre de la capa">'+
-      '<button class="iconBtn" data-act="dup" title="Duplicar capa">'+COPY+'</button>'+
-      '<button class="iconBtn" data-act="vis" title="'+(l.visible?"Ocultar":"Mostrar")+'">'+(l.visible?EYE_ON:EYE_OFF)+'</button>'+
-      '<button class="iconBtn'+(l.locked?' on':'')+'" data-act="lock" title="'+(l.locked?"Desbloquear":"Bloquear")+'">'+(l.locked?LOCK:UNLOCK)+'</button>';
+      '<button class="iconBtn tt-left" data-act="dup" data-tooltip="Duplicar capa" aria-label="Duplicar capa">'+COPY+'</button>'+
+      '<button class="iconBtn tt-left" data-act="vis" data-tooltip="'+(l.visible?"Ocultar capa":"Mostrar capa")+'" aria-label="'+(l.visible?"Ocultar capa":"Mostrar capa")+'">'+(l.visible?EYE_ON:EYE_OFF)+'</button>'+
+      '<button class="iconBtn tt-left'+(l.locked?' on':'')+'" data-act="lock" data-tooltip="'+(l.locked?"Desbloquear (se podrá mover)":"Bloquear (no se podrá mover)")+'" aria-label="Bloquear o desbloquear capa">'+(l.locked?LOCK:UNLOCK)+'</button>';
     d.addEventListener("mousedown",()=>{ selectLayer(l.id); });
     d.querySelector("input.name").addEventListener("click",e=>e.stopPropagation());
     d.querySelector("input.name").addEventListener("input",e=>{ l.name=e.target.value; updateStatus(); });
@@ -314,7 +324,19 @@ function renderLayers(){
 function renderProps(){
   const box=$("props"), l=sel();
   toolButtonsState();
-  if(!l){ box.innerHTML='<p class="hint">Selecciona una capa del lienzo o de la lista de capas para editarla: posición, tamaño, rotación, texto, colores y recorte.</p>'; return; }
+  if(!l){
+    box.innerHTML =
+      '<p class="hint" style="margin-bottom:10px"><b style="color:var(--text)">¿Qué quieres hacer?</b><br>Elige una opción, o haz clic en un elemento del lienzo para editarlo.</p>'+
+      '<button class="qsBtn" id="qsUpload"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Subir una imagen</button>'+
+      '<button class="qsBtn" id="qsText"><span class="qsT">T</span>Agregar texto</button>'+
+      '<button class="qsBtn" id="qsShape"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>Agregar una forma</button>'+
+      '<p class="hint">Tip: también puedes arrastrar una imagen desde tu PC y soltarla en el lienzo, o pegarla con Ctrl+V.</p>';
+    const q=(id,fn)=>{ const b=$(id); if(b) b.addEventListener("click",fn); };
+    q("qsUpload",()=>$("fileInput").click());
+    q("qsText",()=>addTextLayer());
+    q("qsShape",()=>addShapeLayer("rect"));
+    return;
+  }
   const dis = l.locked ? "disabled" : "";
   let h="";
   // comunes
@@ -468,7 +490,7 @@ function startCrop(l){
   crop={ id:l.id, base:clone(l.srcR||{sx:0,sy:0,sw:l.imgW,sh:l.imgH}), rect:clone(l.srcR||{sx:0,sy:0,sw:l.imgW,sh:l.imgH}) };
   $("cropBar").style.display="flex";
   selectedId=l.id; drawCanvas(); renderLayers(); toolButtonsState();
-  $("stHint").textContent="Recorte: arrastra esquinas/bordes o mueve el área · Enter = aplicar · Esc = cancelar";
+  $("stHint").textContent="Recorte: mueve las esquinas naranjas · Enter confirma · Esc cancela";
 }
 function cropLocalToSrc(l,pt){
   const b=crop.base; return { x:b.sx + pt.x/l.w*b.sw, y:b.sy + pt.y/l.h*b.sh };
@@ -496,7 +518,7 @@ function applyCrop(){
 function cancelCrop(){ endCrop(); renderAll(); }
 function endCrop(){
   crop=null; $("cropBar").style.display="none";
-  $("stHint").textContent="Arrastrar: mover · Esquinas: redimensionar · Círculo superior: girar · Supr: eliminar";
+  $("stHint").textContent="Arrastra para mover · Tira de las esquinas para cambiar el tamaño · Círculo de arriba para girar · Supr elimina";
   toolButtonsState();
 }
 
@@ -630,9 +652,12 @@ $("workspace").addEventListener("wheel",e=>{
 
 // arrastrar archivos sobre el lienzo
 const ws=$("workspace");
-["dragenter","dragover"].forEach(ev=>ws.addEventListener(ev,e=>{ e.preventDefault(); }));
+ws.addEventListener("dragenter",e=>{ e.preventDefault(); if(e.dataTransfer && Array.from(e.dataTransfer.types||[]).includes("Files")) ws.classList.add("dragging-files"); });
+ws.addEventListener("dragover",e=>{ e.preventDefault(); });
+ws.addEventListener("dragleave",e=>{ if(!ws.contains(e.relatedTarget)) ws.classList.remove("dragging-files"); });
 ws.addEventListener("drop",e=>{
   e.preventDefault();
+  ws.classList.remove("dragging-files");
   [...e.dataTransfer.files].forEach(f=>readImageFile(f));
 });
 
@@ -645,6 +670,11 @@ $("toolText").addEventListener("click",addTextLayer);
 document.querySelectorAll("[data-shape]").forEach(b=>b.addEventListener("click",()=>addShapeLayer(b.dataset.shape)));
 $("cropApply").addEventListener("click",applyCrop);
 $("cropCancel").addEventListener("click",cancelCrop);
+$("selDup").addEventListener("click",()=>{ const l=sel(); if(l) duplicateLayer(l.id); });
+$("selFlipX").addEventListener("click",()=>{ const l=sel(); if(l){ l.flipX=!l.flipX; commitHistory(); renderAll(); } });
+$("selFlipY").addEventListener("click",()=>{ const l=sel(); if(l){ l.flipY=!l.flipY; commitHistory(); renderAll(); } });
+$("selCrop").addEventListener("click",()=>{ const l=sel(); if(l && l.type==="image") startCrop(l); });
+$("selDel").addEventListener("click",()=>{ const l=sel(); if(l) deleteLayer(l.id); });
 $("replaceInput").addEventListener("change",e=>{ const f=e.target.files[0]; if(f) readImageFile(f, e.target.dataset.target); e.target.value=""; });
 
 $("btnUndo").addEventListener("click",undo);
@@ -815,53 +845,54 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
   <div className="logo">Kwik<span>edit</span></div>
   <div className="sep"></div>
   <input id="projectName" defaultValue="Mi diseño" title="Nombre del proyecto" />
-  <button id="btnUndo" title="Deshacer (Ctrl+Z)">↶</button>
-  <button id="btnRedo" title="Rehacer (Ctrl+Y)">↷</button>
+  <button id="btnUndo" className="tt-below" data-tooltip="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶ Deshacer</button>
+  <button id="btnRedo" className="tt-below" data-tooltip="Rehacer (Ctrl+Y)" aria-label="Rehacer">↷ Rehacer</button>
   <div className="sep"></div>
   <div className="zoomHud">
-    <button id="zoomOut" title="Alejar">−</button>
+    <button id="zoomOut" className="tt-below" data-tooltip="Alejar" aria-label="Alejar">−</button>
     <b id="zoomLabel">100%</b>
-    <button id="zoomIn" title="Acercar">+</button>
-    <button id="zoomFit" title="Ajustar a la pantalla">Ajustar</button>
+    <button id="zoomIn" className="tt-below" data-tooltip="Acercar (o Ctrl + rueda del mouse)" aria-label="Acercar">+</button>
+    <button id="zoomFit" className="tt-below" data-tooltip="Encajar el lienzo en la pantalla">Ajustar</button>
   </div>
-  <label className="chkRow" style={{margin:"0"}} title="Mover de a 10 px"><input type="checkbox" id="snapChk" /> Ajustar</label>
+  <label className="chkRow tt-below" style={{margin:"0"}} data-tooltip="Mueve los elementos de a 10 px en 10 px (más fácil alinear)"><input type="checkbox" id="snapChk" /> Pasos de 10px</label>
   <div className="spacer"></div>
-  <button id="btnNew" title="Nuevo lienzo vacío">Nuevo</button>
-  <button id="btnHelp" title="Atajos de teclado ayuda">?</button>
-  <button id="btnOpenProj" title="Abrir proyecto guardado (.json)">Abrir</button>
-  <button id="btnSaveProj" title="Guardar proyecto (.json)">Guardar</button>
-  <button id="btnInstall" style={{display:"none"}} title="Instalar Kwikedit como app en este equipo"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{verticalAlign:"-2px",marginRight:"5px"}}><path d="M12 3v11m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Instalar app</button>
-  <button id="btnExportPng" style={{background:"var(--accent)",borderColor:"var(--accent)",color:"#fff"}} title="Descargar PNG">Exportar PNG</button>
-  <button id="btnExportJpg" title="Descargar JPG">JPG</button>
+  <button id="btnNew" className="tt-below" data-tooltip="Empezar un lienzo vacío (borra el actual)">Nuevo</button>
+  <button id="btnHelp" className="tt-below" data-tooltip="Ayuda y atajos de teclado" aria-label="Ayuda">?</button>
+  <button id="btnOpenProj" className="tt-below" data-tooltip="Abrir un diseño guardado (.json)">Abrir</button>
+  <button id="btnSaveProj" className="tt-below" data-tooltip="Guardar tu diseño como archivo (.json)">Guardar</button>
+  <button id="btnInstall" className="tt-below" data-tooltip="Instalar Kwikedit en este equipo" style={{display:"none"}}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{verticalAlign:"-2px",marginRight:"5px"}}><path d="M12 3v11m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Instalar app</button>
+  <button id="btnExportPng" className="tt-below" data-tooltip="Descargar en PNG (conserva el fondo transparente)" style={{background:"var(--accent)",borderColor:"var(--accent)",color:"#fff"}}>Exportar PNG</button>
+  <button id="btnExportJpg" className="tt-below" data-tooltip="Descargar en JPG">JPG</button>
 </header>
 
 <div id="app">
   {/* Herramientas */}
   <aside id="tools">
-    <button className="toolBtn active" id="toolSelect" title="Seleccionar y mover (V)">
-      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l14 7-6.5 1.5L15 19l-2.5 1-2.3-6.8L6 17z"/></svg>Select
+    <button className="toolBtn active tt-right" id="toolSelect" data-tooltip="Seleccionar y mover (tecla V)" aria-label="Mover y seleccionar">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l14 7-6.5 1.5L15 19l-2.5 1-2.3-6.8L6 17z"/></svg>Mover
     </button>
-    <button className="toolBtn" id="toolUpload" title="Subir imagen. También puedes arrastrar archivos al lienzo o pegar con Ctrl+V">
+    <button className="toolBtn tt-right" id="toolUpload" data-tooltip="Subir imagen desde tu PC — o arrástrala al lienzo, o pega con Ctrl+V" aria-label="Subir imagen">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Imagen
     </button>
-    <button className="toolBtn" id="toolCrop" title="Cortar la imagen seleccionada">
+    <button className="toolBtn tt-right" id="toolCrop" data-tooltip="Cortar la imagen seleccionada" aria-label="Cortar imagen">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2"/></svg>Cortar
     </button>
     <div className="toolsSep"></div>
-    <button className="toolBtn" id="toolText" title="Agregar texto (T)">
+    <button className="toolBtn tt-right" id="toolText" data-tooltip="Agregar texto (tecla T)" aria-label="Agregar texto">
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h16v3h-6v12h3v3H7v-3h3V7H4z"/></svg>Texto
     </button>
     <div className="toolsLabel">Formas</div>
-    <button className="toolBtn" data-shape="rect" title="Rectángulo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>Rect.</button>
-    <button className="toolBtn" data-shape="circle" title="Círculo / elipse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="8"/></svg>Círculo</button>
-    <button className="toolBtn" data-shape="triangle" title="Triángulo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 4L21 20H3z"/></svg>Triáng.</button>
-    <button className="toolBtn" data-shape="line" title="Línea"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 12h16"/></svg>Línea</button>
-    <button className="toolBtn" data-shape="star" title="Estrella"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6L3.2 9.4l6.1-.8z"/></svg>Estrella</button>
+    <button className="toolBtn tt-right" data-shape="rect" data-tooltip="Agregar un rectángulo" aria-label="Agregar rectángulo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>Rectángulo</button>
+    <button className="toolBtn tt-right" data-shape="circle" data-tooltip="Agregar un círculo o elipse" aria-label="Agregar círculo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="8"/></svg>Círculo</button>
+    <button className="toolBtn tt-right" data-shape="triangle" data-tooltip="Agregar un triángulo" aria-label="Agregar triángulo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 4L21 20H3z"/></svg>Triángulo</button>
+    <button className="toolBtn tt-right" data-shape="line" data-tooltip="Agregar una línea" aria-label="Agregar línea"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 12h16"/></svg>Línea</button>
+    <button className="toolBtn tt-right" data-shape="star" data-tooltip="Agregar una estrella" aria-label="Agregar estrella"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6L3.2 9.4l6.1-.8z"/></svg>Estrella</button>
   </aside>
 
   {/* Lienzo */}
   <main>
     <div id="workspace">
+      <div id="dropHint">Suelta la imagen aquí para agregarla al lienzo</div>
       <div id="canvasWrap">
         <canvas id="main"></canvas>
         <canvas id="overlay"></canvas>
@@ -873,8 +904,16 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
         <button id="cropApply" style={{background:"var(--accent)",borderColor:"var(--accent)",color:"#fff"}}>Aplicar corte</button>
       </div>
     </div>
+    <div id="selBar">
+      <span id="selBarName"></span>
+      <button id="selDup">Duplicar</button>
+      <button id="selFlipX">Voltear ↔</button>
+      <button id="selFlipY">Voltear ↕</button>
+      <button id="selCrop">Cortar</button>
+      <button id="selDel" className="danger">Eliminar</button>
+    </div>
     <div id="statusbar">
-      <span id="stSize"></span><span id="stSel"></span><span id="stHint">Arrastrar: mover · Esquinas: redimensionar · Círculo superior: girar · Supr: eliminar</span>
+      <span id="stSize"></span><span id="stSel"></span><span id="stHint">Arrastra para mover · Tira de las esquinas para cambiar el tamaño · Círculo de arriba para girar · Supr elimina lo seleccionado</span>
     </div>
   </main>
 
