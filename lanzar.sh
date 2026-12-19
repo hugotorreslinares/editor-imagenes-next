@@ -8,7 +8,7 @@ ALT_PORT=3100
 LOG="/tmp/editor-imagenes-next.log"
 URL_PATH="http://localhost"
 
-export PATH="$HOME/.nvm/versions/node/v22.23.1/bin:/usr/local/bin:/opt/homebrew/bin:$PATH"
+export PATH="$HOME/.nvm/versions/node/v22.23.1/bin:/usr/local/bin:/opt/homebrew/bin:/usr/sbin:/sbin:$PATH"
 
 notify() {
   if command -v osascript >/dev/null 2>&1; then
@@ -28,7 +28,7 @@ if editor_ok "$PORT"; then
 fi
 
 # Puerto ocupado por otra aplicacion: usar el alternativo
-if lsof -ti ":$PORT" >/dev/null 2>&1; then
+if lsof -ti -sTCP:LISTEN ":$PORT" >/dev/null 2>&1; then
   PORT=$ALT_PORT
   if editor_ok "$PORT"; then
     open "$URL_PATH:$PORT"
