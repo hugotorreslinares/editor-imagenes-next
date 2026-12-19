@@ -5,3 +5,4 @@ out/
 *.pem
 .env*.local
 next-env.d.ts
+.vercel

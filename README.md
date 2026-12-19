@@ -2,6 +2,8 @@
 
 Editor de imágenes en el navegador construido con Next.js 15 + React. Sin backend: todo corre en el cliente.
 
+**En vivo:** https://editor-imagenes-next.vercel.app (deploy automático en cada push a `main` vía GitHub).
+
 ## Desarrollo
 
 ```bash
