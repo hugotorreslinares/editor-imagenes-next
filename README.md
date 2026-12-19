@@ -13,6 +13,14 @@ npm run dev
 
 Abrir http://localhost:3000
 
+## Lanzamiento rápido (macOS)
+
+Doble clic en **Editor de Imágenes.app** del Escritorio (o arrástrala al Dock): inicia el servidor en segundo plano si no corre, compila la primera vez y abre el navegador. Si el puerto 3000 está ocupado usa el 3100.
+
+- `lanzar.sh` — mismo lanzamiento desde terminal: `./lanzar.sh`
+- `detener.sh` — detiene el servidor: `./detener.sh`
+- Log del servidor: `/tmp/editor-imagenes-next.log`
+
 ## Qué puede hacer
 
 - **Lienzo**: tamaños predefinidos o personalizado, fondo de color o transparente.
