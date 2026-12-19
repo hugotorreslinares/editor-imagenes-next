@@ -675,6 +675,43 @@ $("btnNew").addEventListener("click",()=>{
 });
 $("btnHelp").addEventListener("click",()=>$("helpDlg").showModal());
 $("helpClose").addEventListener("click",()=>$("helpDlg").close());
+$("helpWelcome").addEventListener("click",()=>{ $("helpDlg").close(); try{ localStorage.removeItem("kwikeditBienvenidaV1"); }catch(e){} const d=$("welcomeDlg"); if(d && !d.open) d.showModal(); });
+
+/* PWA: boton de instalacion */
+let deferredInstall=null;
+function mostrarBotonInstalar(show){
+  const b=$("btnInstall"); if(b) b.style.display= show? "" : "none";
+  const w=$("welcomeInstall"); if(w) w.style.display= show? "" : "none";
+}
+window.addEventListener("beforeinstallprompt",e=>{
+  e.preventDefault(); deferredInstall=e; mostrarBotonInstalar(true);
+});
+window.addEventListener("appinstalled",()=>{ deferredInstall=null; mostrarBotonInstalar(false); });
+async function instalarApp(){
+  if(!deferredInstall) return;
+  deferredInstall.prompt();
+  try{ await deferredInstall.userChoice; }catch(err){}
+  deferredInstall=null; mostrarBotonInstalar(false);
+}
+if($("btnInstall")) $("btnInstall").addEventListener("click",instalarApp);
+
+/* Modal de bienvenida: solo la primera visita */
+function cerrarBienvenida(){
+  try{ localStorage.setItem("kwikeditBienvenidaV1","1"); }catch(e){}
+  const d=$("welcomeDlg"); if(d && d.open) d.close();
+}
+function maybeShowWelcome(){
+  try{
+    if(localStorage.getItem("kwikeditBienvenidaV1")) return;
+    const d=$("welcomeDlg"); if(d && !d.open) d.showModal();
+  }catch(e){}
+}
+if($("welcomeClose")) $("welcomeClose").addEventListener("click",cerrarBienvenida);
+if($("welcomeInstall")) $("welcomeInstall").addEventListener("click",()=>{ instalarApp(); cerrarBienvenida(); });
+if($("welcomeDlg")){
+  $("welcomeDlg").addEventListener("cancel",()=>{ try{ localStorage.setItem("kwikeditBienvenidaV1","1"); }catch(e){} });
+  $("welcomeDlg").addEventListener("click",e=>{ if(e.target===$("welcomeDlg")) cerrarBienvenida(); });
+}
 
 /* Exportar */
 function exportImage(kind){
@@ -764,6 +801,7 @@ function init(){
   fitMode=true; applyDisplay();
   resetHistory();
   renderAll();
+  maybeShowWelcome();
 }
 window.addEventListener("resize",()=>{ if(fitMode) applyDisplay(); });
 init();
@@ -774,7 +812,7 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
   return (<div ref={rootRef}>
 
 <header>
-  <div className="logo">Editor <span>de</span> Imágenes</div>
+  <div className="logo">Kwik<span>edit</span></div>
   <div className="sep"></div>
   <input id="projectName" defaultValue="Mi diseño" title="Nombre del proyecto" />
   <button id="btnUndo" title="Deshacer (Ctrl+Z)">↶</button>
@@ -792,6 +830,7 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
   <button id="btnHelp" title="Atajos de teclado ayuda">?</button>
   <button id="btnOpenProj" title="Abrir proyecto guardado (.json)">Abrir</button>
   <button id="btnSaveProj" title="Guardar proyecto (.json)">Guardar</button>
+  <button id="btnInstall" style={{display:"none"}} title="Instalar Kwikedit como app en este equipo"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{verticalAlign:"-2px",marginRight:"5px"}}><path d="M12 3v11m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Instalar app</button>
   <button id="btnExportPng" style={{background:"var(--accent)",borderColor:"var(--accent)",color:"#fff"}} title="Descargar PNG">Exportar PNG</button>
   <button id="btnExportJpg" title="Descargar JPG">JPG</button>
 </header>
@@ -895,7 +934,29 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
     <tr><td>Esc</td><td>Salir del recorte / deseleccionar</td></tr>
    </tbody>
   </table>
+  <button id="helpWelcome">Ver presentación inicial</button>
   <button id="helpClose">Cerrar</button>
+</dialog>
+
+<dialog id="welcomeDlg" className="welcomeDlg">
+  <div className="welcomeCard">
+    <div className="welcomeLogo">Kwik<span>edit</span></div>
+    <p className="welcomeTag">El editor de imágenes rápido y sencillo: lienzo, capas, textos y formas, directo en tu navegador.</p>
+    <ul className="welcomeList">
+      <li><b>Gratis y sin registro</b> — abres la página y ya estás editando</li>
+      <li><b>PWA instalable</b> — instálala en tu PC y úsala sin conexión</li>
+      <li><b>Lienzo por capas</b> — sube imágenes, ordénalas, ocúltalas o bloquéalas</li>
+      <li><b>Recorta, gira, voltea y redimensiona</b> cualquier elemento</li>
+      <li><b>Textos y formas</b> — rectángulos, círculos, triángulos, líneas y estrellas</li>
+      <li><b>Exporta PNG o JPG</b> — con fondo transparente si lo necesitas</li>
+      <li><b>Tus diseños se guardan solos</b> en tu navegador, sin cuentas</li>
+    </ul>
+    <div className="welcomeBtns">
+      <button id="welcomeInstall" style={{display:"none"}}>Instalar app</button>
+      <button id="welcomeClose" style={{background:"var(--accent)",borderColor:"var(--accent)",color:"#fff"}}>Empezar a editar</button>
+    </div>
+    <p className="welcomeNote">Sin registro · Tus archivos nunca salen de tu equipo</p>
+  </div>
 </dialog>
 </div>);
 }

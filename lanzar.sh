@@ -12,12 +12,12 @@ export PATH="$HOME/.nvm/versions/node/v22.23.1/bin:/usr/local/bin:/opt/homebrew/
 
 notify() {
   if command -v osascript >/dev/null 2>&1; then
-    osascript -e "display notification \"$1\" with title \"Editor de Imagenes\"" >/dev/null 2>&1 || true
+    osascript -e "display notification \"$1\" with title \"Kwikedit\"" >/dev/null 2>&1 || true
   fi
 }
 
 editor_ok() {
-  curl -s --max-time 2 "$URL_PATH:$1" | grep -q "Editor de Im"
+  curl -s --max-time 2 "$URL_PATH:$1" | grep -q "Kwikedit"
 }
 
 cd "$PROJECT" || { notify "No se encontro la carpeta del proyecto"; exit 1; }

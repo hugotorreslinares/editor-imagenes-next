@@ -1,4 +1,4 @@
-const CACHE_NAME = "editor-imagenes-v1";
+const CACHE_NAME = "kwikedit-v1";
 const CORE = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png", "/icons/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {

@@ -1,7 +1,7 @@
 {
-  "name": "Editor de Imágenes",
-  "short_name": "Editor Imgs",
-  "description": "Editor de imágenes en el navegador: lienzo, capas, recorte, textos y formas.",
+  "name": "Kwikedit",
+  "short_name": "Kwikedit",
+  "description": "Kwikedit: editor de imágenes en el navegador. Lienzo, capas, recorte, textos y formas. Instalable y sin conexión.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

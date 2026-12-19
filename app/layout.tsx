@@ -3,10 +3,10 @@ import "./globals.css";
 import RegisterSW from "@/components/RegisterSW";
 
 export const metadata: Metadata = {
-  title: "Editor de Imágenes — Lienzo por capas",
-  description: "Editor de imágenes en el navegador: lienzo, capas, recorte, textos y formas.",
+  title: "Kwikedit — Editor de imágenes por capas",
+  description: "Kwikedit: editor de imágenes en el navegador. Lienzo, capas, recorte, textos y formas. Instalable y sin conexión.",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "Editor Imgs", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "Kwikedit", statusBarStyle: "black-translucent" },
   icons: {
     icon: [
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },

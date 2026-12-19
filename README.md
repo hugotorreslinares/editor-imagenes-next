@@ -1,10 +1,10 @@
-# Editor de Imágenes (Next.js)
+# Kwikedit — Editor de imágenes (Next.js)
 
 Editor de imágenes en el navegador construido con Next.js 15 + React. Sin backend: todo corre en el cliente.
 
 **En vivo:** https://editor-imagenes-next.vercel.app (deploy automático en cada push a `main` vía GitHub).
 
-Es una **PWA instalable**: en Chrome/Edge aparece «Instalar» en la barra de direcciones y funciona sin conexión tras la primera visita. Archivos: `public/manifest.webmanifest`, iconos en `public/icons/`, service worker en `public/sw.js` (registrado solo en producción por `components/RegisterSW.tsx`).
+Es una **PWA instalable**: el botón **«Instalar app»** de la cabecera (o el icono en la barra de direcciones en Chrome/Edge) la instala como aplicación de escritorio, y funciona sin conexión tras la primera visita. Archivos: `public/manifest.webmanifest`, iconos en `public/icons/`, service worker en `public/sw.js` (registrado solo en producción por `components/RegisterSW.tsx`).
 
 ## Desarrollo
 
