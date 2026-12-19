@@ -5,9 +5,11 @@ Editor de imágenes en el navegador construido con Next.js 15 + React. Sin backe
 ## Desarrollo
 
 ```bash
-bun install   # o npm install
-bun run dev   # o npm run dev
+npm install
+npm run dev
 ```
+
+> Usar Node 20+ con npm. Con Bun 1.2.7 el `build` falla en la fase «Collecting page data» (bug del worker de Bun); el lockfile `bun.lock` queda como referencia.
 
 Abrir http://localhost:3000
 
