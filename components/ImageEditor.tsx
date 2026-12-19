@@ -876,6 +876,7 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
 <dialog id="helpDlg">
   <h2>Atajos de teclado</h2>
   <table>
+   <tbody>
     <tr><td>Ctrl+Z / Ctrl+Y</td><td>Deshacer / rehacer</td></tr>
     <tr><td>Supr / Backspace</td><td>Eliminar capa seleccionada</td></tr>
     <tr><td>Ctrl+D</td><td>Duplicar capa</td></tr>
@@ -884,6 +885,7 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
     <tr><td>Ctrl+V</td><td>Pegar imagen desde el portapapeles</td></tr>
     <tr><td>Ctrl+rueda</td><td>Zoom del lienzo</td></tr>
     <tr><td>Esc</td><td>Salir del recorte / deseleccionar</td></tr>
+   </tbody>
   </table>
   <button id="helpClose">Cerrar</button>
 </dialog>
