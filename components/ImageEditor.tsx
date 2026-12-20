@@ -156,10 +156,26 @@ function getHandle(l,p){
   for(const k in pts){ const h=pts[k]; if(Math.abs(q.x-h.x)<=r && Math.abs(q.y-h.y)<=r) return k; }
   return null;
 }
+function canvasHandleAt(p){
+  if(sel() || crop) return null;
+  const hsC=13/viewScale, r=hsC+4/viewScale;
+  const pts={nw:[hsC/2,hsC/2],ne:[canvasW-hsC/2,hsC/2],sw:[hsC/2,canvasH-hsC/2],se:[canvasW-hsC/2,canvasH-hsC/2]};
+  let best=null, bd=Infinity;
+  for(const k in pts){ const pt=pts[k]; const dd=Math.abs(p.x-pt[0])+Math.abs(p.y-pt[1]); if(Math.abs(p.x-pt[0])<=r && Math.abs(p.y-pt[1])<=r && dd<bd){ bd=dd; best=k; } }
+  return best;
+}
 function drawOverlay(){
   ovCtx.clearRect(0,0,canvasW,canvasH);
   if(crop){ drawCropOverlay(); return; }
   const l = layers.find(x=>x.id===selectedId);
+  const hsC=((!l)?13:8)/viewScale;
+  ovCtx.save();
+  [[hsC/2,hsC/2],[canvasW-hsC/2,hsC/2],[hsC/2,canvasH-hsC/2],[canvasW-hsC/2,canvasH-hsC/2]].forEach(pt=>{
+    ovCtx.fillStyle=(!l)?"#f2a33c":"rgba(154,163,178,.5)";
+    ovCtx.strokeStyle="#ffffff"; ovCtx.lineWidth=1.5/viewScale;
+    ovCtx.fillRect(pt[0]-hsC/2,pt[1]-hsC/2,hsC,hsC); ovCtx.strokeRect(pt[0]-hsC/2,pt[1]-hsC/2,hsC,hsC);
+  });
+  ovCtx.restore();
   if(!l || !l.visible) return;
   const c=centerOf(l), hs=11/viewScale, off=30/viewScale;
   ovCtx.save(); ovCtx.translate(c.x,c.y); ovCtx.rotate((l.rot||0)*Math.PI/180); ovCtx.scale(l.flipX?-1:1, l.flipY?-1:1);
@@ -629,6 +645,11 @@ ovCv.addEventListener("pointerdown",e=>{
     if(h){ drag={mode:"crop", handle:h, start:p, origRect:clone(crop.rect), layer:l, base:clone(crop.base)}; }
     return;
   }
+  const ch=canvasHandleAt(p);
+  if(ch){
+    drag={mode:"canvas",handle:ch,start:p,startClient:{x:e.clientX,y:e.clientY},startScale:viewScale,origW:canvasW,origH:canvasH,layerOrig:layers.map(x=>({id:x.id,x:x.x,y:x.y}))};
+    return;
+  }
   // --- Selección / arrastre normal ---
   const cur=sel();
   if(cur && cur.visible){
@@ -655,7 +676,33 @@ ovCv.addEventListener("pointerdown",e=>{
 });
 ovCv.addEventListener("pointermove",e=>{
   const p=ptrPos(e);
-  if(!drag){ ovCv.style.cursor = crop? "crosshair" : "grab"; return; }
+  if(!drag){
+    if(crop) ovCv.style.cursor="crosshair";
+    else {
+      const chH=canvasHandleAt(p);
+      ovCv.style.cursor= chH? ((chH==="nw"||chH==="se")?"nwse-resize":"nesw-resize") : "grab";
+    }
+    return;
+  }
+  if(drag.mode==="canvas"){
+    const dxC=(e.clientX-drag.startClient.x)/drag.startScale;
+    const dyC=(e.clientY-drag.startClient.y)/drag.startScale;
+    const east=drag.handle.includes("e"), south=drag.handle.includes("s");
+    let nw=clamp(Math.round(drag.origW+(east?dxC:-dxC)),50,4000);
+    let nh=clamp(Math.round(drag.origH+(south?dyC:-dyC)),50,4000);
+    if(e.shiftKey){ const r=drag.origW/drag.origH; nh=clamp(Math.round(nw/r),50,4000); nw=clamp(Math.round(nh*r),50,4000); }
+    const shiftX=east?0:-(nw-drag.origW), shiftY=south?0:-(nh-drag.origH);
+    canvasW=nw; canvasH=nh;
+    drag.layerOrig.forEach(o=>{ const lay=layers.find(x=>x.id===o.id); if(lay){ lay.x=o.x+shiftX; lay.y=o.y+shiftY; } });
+    sizeCanvases();
+    const wrap=$("canvasWrap");
+    wrap.style.width=Math.round(canvasW*drag.startScale)+"px";
+    wrap.style.height=Math.round(canvasH*drag.startScale)+"px";
+    ovCv.style.cursor=((east===south)?"nwse-resize":"nesw-resize");
+    syncCanvasInputs();
+    drawCanvas(); updateStatus();
+    return;
+  }
   const l=layers.find(x=>x.id===drag.id)|| (crop&&drag.mode==="crop"? drag.layer:null);
   if(drag.mode==="crop" && l){
     const b=drag.base, o=drag.origRect, r=clone(o);
@@ -732,9 +779,10 @@ ovCv.addEventListener("pointermove",e=>{
 });
 ovCv.addEventListener("pointerup",()=>{
   if(!drag) return;
-  const wasCrop=drag.mode==="crop";
+  const mode=drag.mode; const wasCrop=mode==="crop";
   drag=null;
   if(wasCrop) return; // el recorte se confirma con Aplicar/Enter
+  if(mode==="canvas"){ syncCanvasInputs(); applyDisplay(); commitHistory(); renderAll(); return; }
   const l=sel(); if(l&&l.type==="text") refreshText(l);
   commitHistory(); renderAll();
 });
@@ -1037,6 +1085,7 @@ function init(){
   renderProjectList();
 }
 window.addEventListener("resize",()=>{ if(fitMode) applyDisplay(); });
+if(typeof ResizeObserver!=="undefined"){ const roFit=new ResizeObserver(()=>{ if(fitMode) applyDisplay(); }); roFit.observe($("workspace")); }
 init();
 // recalcular ajuste cuando el layout ya tenga tamaño real
 requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
@@ -1139,7 +1188,7 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
       <button id="selDel" className="danger">Eliminar</button>
     </div>
     <div id="statusbar">
-      <span id="stSize"></span><span id="stSel"></span><span id="stHint">Arrastra para mover · Tira de las esquinas para cambiar el tamaño · Círculo de arriba para girar · Supr elimina lo seleccionado</span>
+      <span id="stSize"></span><span id="stSel"></span><span id="stHint">Arrastra para mover · Esquinas: tamaño · Círculo arriba: girar · Sin selección: esquinas naranjas = tamaño del lienzo</span>
     </div>
   </main>
 
@@ -1162,6 +1211,7 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
         <div className="field"><label>Alto (px)</label><input type="number" id="canvasH" defaultValue="1080" min="50" max="4000" style={{width:"100%"}} /></div>
       </div>
       <button id="applyCanvasSize" style={{width:"100%"}}>Aplicar tamaño</button>
+      <p className="hint" style={{marginTop:"8px"}}>Tip: sin nada seleccionado, arrastra las esquinas naranjas del lienzo para cambiar su tamaño. Mayús mantiene la proporción.</p>
       <div className="row2" style={{marginTop:"10px"}}>
         <div className="field" style={{margin:"0"}}><label>Color de fondo</label><input type="color" id="bgColor" defaultValue="#ffffff" style={{width:"100%"}} /></div>
         <div className="field" style={{margin:"0"}}><label>&nbsp;</label><label className="chkRow"><input type="checkbox" id="bgTransparent" /> Fondo transparente</label></div>
