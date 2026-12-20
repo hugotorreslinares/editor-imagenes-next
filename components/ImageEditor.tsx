@@ -312,7 +312,8 @@ function renderLayers(){
       '<input class="name" value="'+escapeHtml(l.name)+'" title="Nombre de la capa">'+
       '<button class="iconBtn tt-left" data-act="dup" data-tooltip="Duplicar capa" aria-label="Duplicar capa">'+COPY+'</button>'+
       '<button class="iconBtn tt-left" data-act="vis" data-tooltip="'+(l.visible?"Ocultar capa":"Mostrar capa")+'" aria-label="'+(l.visible?"Ocultar capa":"Mostrar capa")+'">'+(l.visible?EYE_ON:EYE_OFF)+'</button>'+
-      '<button class="iconBtn tt-left'+(l.locked?' on':'')+'" data-act="lock" data-tooltip="'+(l.locked?"Desbloquear (se podrá mover)":"Bloquear (no se podrá mover)")+'" aria-label="Bloquear o desbloquear capa">'+(l.locked?LOCK:UNLOCK)+'</button>';
+      '<button class="iconBtn tt-left'+(l.locked?' on':'')+'" data-act="lock" data-tooltip="'+(l.locked?"Desbloquear (se podrá mover)":"Bloquear (no se podrá mover)")+'" aria-label="Bloquear o desbloquear capa">'+(l.locked?LOCK:UNLOCK)+'</button>'+
+      '<button class="iconBtn tt-left" data-act="del" data-tooltip="Eliminar capa (Ctrl+Z deshace)" aria-label="Eliminar capa">'+TRASH_SVG+'</button>';
     d.addEventListener("mousedown",()=>{ selectLayer(l.id); });
     d.querySelector("input.name").addEventListener("click",e=>e.stopPropagation());
     d.querySelector("input.name").addEventListener("input",e=>{ l.name=e.target.value; updateStatus(); });
@@ -320,6 +321,7 @@ function renderLayers(){
     d.querySelector('[data-act="vis"]').addEventListener("click",e=>{ e.stopPropagation(); l.visible=!l.visible; commitHistory(); renderAll(); });
     d.querySelector('[data-act="lock"]').addEventListener("click",e=>{ e.stopPropagation(); l.locked=!l.locked; commitHistory(); renderAll(); });
     d.querySelector('[data-act="dup"]').addEventListener("click",e=>{ e.stopPropagation(); duplicateLayer(l.id); });
+    d.querySelector('[data-act="del"]').addEventListener("click",e=>{ e.stopPropagation(); deleteLayer(l.id); });
     // reordenar arrastrando
     d.addEventListener("dragstart",e=>{ d.classList.add("dragging"); e.dataTransfer.setData("text/plain",l.id); e.dataTransfer.effectAllowed="move"; });
     d.addEventListener("dragend",()=>{ document.querySelectorAll(".layerItem").forEach(x=>x.classList.remove("dragOver","dragging")); });
