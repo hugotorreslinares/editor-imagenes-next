@@ -18,6 +18,7 @@ let bgColor = "#ffffff", bgTransparent = false;
 let layers = [];            // orden: primera = fondo, última = encima de todas
 let selectedId = null;
 let viewScale = 1, zoomVal = 1, fitMode = true;
+let showRulers = false, hoverPos = null;
 let crop = null;            // {id, base:{sx,sy,sw,sh}, rect:{sx,sy,sw,sh}}
 const imgCache = new Map(); // src -> HTMLImageElement
 
@@ -129,7 +130,7 @@ function drawMainTo(ctx,W,H){
   layers.filter(l=>l.visible).forEach(l=>drawLayer(ctx,l));
   ctx.restore();
 }
-function drawCanvas(){ drawMainTo(mainCtx,canvasW,canvasH); drawOverlay(); }
+function drawCanvas(){ drawMainTo(mainCtx,canvasW,canvasH); drawOverlay(); drawRulers(); }
 
 /* ============ Geometría / selección ============ */
 const centerOf = l => ({x:l.x+l.w/2, y:l.y+l.h/2});
@@ -264,9 +265,66 @@ function updateHistoryBtns(){ $("btnUndo").disabled=hIndex<=0; $("btnRedo").disa
 function sizeCanvases(){
   [mainCv,ovCv].forEach(cv=>{ cv.width=canvasW; cv.height=canvasH; });
 }
+function rulerStep(){
+  const s=Math.max(1,64/viewScale);
+  const pow=Math.pow(10,Math.floor(Math.log10(s)));
+  for(const m of [1,2,5,10]){ if(pow*m>=s) return Math.max(1,pow*m); }
+  return pow*10;
+}
+function fitRulerCanvas(cv,w,h){
+  const dpr=window.devicePixelRatio||1;
+  const iw=Math.max(1,Math.round(w*dpr)), ih=Math.max(1,Math.round(h*dpr));
+  if(cv.width!==iw||cv.height!==ih){ cv.width=iw; cv.height=ih; }
+  cv.style.width=w+"px"; cv.style.height=h+"px";
+  return dpr;
+}
+function drawRulers(){
+  const top=$("rulerTop"), left=$("rulerLeft"), corner=$("rulerCorner");
+  if(!top||!left||!corner||!showRulers) return;
+  const wrap=$("canvasWrap"); const ww=wrap.clientWidth, wh=wrap.clientHeight;
+  if(!ww||!wh) return;
+  const step=rulerStep(), minor=step/5;
+  let dpr=fitRulerCanvas(corner,24,24);
+  let x=corner.getContext("2d"); x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,24,24);
+  x.strokeStyle="#4a5265"; x.lineWidth=1; x.beginPath(); x.moveTo(4,20); x.lineTo(20,4); x.stroke();
+  dpr=fitRulerCanvas(top,ww,24);
+  x=top.getContext("2d"); x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,ww,24);
+  x.strokeStyle="#5b6678"; x.fillStyle="#9aa3b2"; x.font="9px system-ui,sans-serif"; x.textBaseline="top"; x.lineWidth=1;
+  for(let n=0;;n++){
+    const v=n*minor; if(v>canvasW+0.001) break;
+    const sx=Math.round(v*viewScale)+0.5; if(sx<0||sx>ww) continue;
+    const major=(n%5===0);
+    x.beginPath(); x.moveTo(sx,24); x.lineTo(sx,major?13:19); x.stroke();
+    if(major) x.fillText(String(Math.round(v)),sx+3,3);
+  }
+  if(hoverPos && hoverPos.x>=0 && hoverPos.x<=canvasW){
+    const sx=Math.round(hoverPos.x*viewScale)+0.5;
+    x.strokeStyle="#f2a33c"; x.beginPath(); x.moveTo(sx,11); x.lineTo(sx,24); x.stroke();
+  }
+  dpr=fitRulerCanvas(left,24,wh);
+  x=left.getContext("2d"); x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,24,wh);
+  x.strokeStyle="#5b6678"; x.fillStyle="#9aa3b2"; x.font="9px system-ui,sans-serif"; x.textBaseline="top"; x.lineWidth=1;
+  for(let n=0;;n++){
+    const v=n*minor; if(v>canvasH+0.001) break;
+    const sy=Math.round(v*viewScale)+0.5; if(sy<0||sy>wh) continue;
+    const major=(n%5===0);
+    x.beginPath(); x.moveTo(24,sy); x.lineTo(major?13:19,sy); x.stroke();
+    if(major) x.fillText(String(Math.round(v)),2,sy+3);
+  }
+  if(hoverPos && hoverPos.y>=0 && hoverPos.y<=canvasH){
+    const sy=Math.round(hoverPos.y*viewScale)+0.5;
+    x.strokeStyle="#f2a33c"; x.beginPath(); x.moveTo(11,sy); x.lineTo(24,sy); x.stroke();
+  }
+}
+function applyRulers(){
+  const st=$("stageWrap"); if(st) st.classList.toggle("no-rulers",!showRulers);
+  const chk=$("rulersChk"); if(chk) chk.checked=showRulers;
+  applyDisplay();
+}
 function applyDisplay(){
   const ws=$("workspace");
-  const fit=Math.min((ws.clientWidth-56)/canvasW,(ws.clientHeight-56)/canvasH);
+  const pad=showRulers?80:56;
+  const fit=Math.min((ws.clientWidth-pad)/canvasW,(ws.clientHeight-pad)/canvasH);
   const eff = fitMode? Math.max(0.02,fit) : zoomVal;
   viewScale=eff;
   const wrap=$("canvasWrap");
@@ -274,6 +332,7 @@ function applyDisplay(){
   wrap.style.height=Math.round(canvasH*eff)+"px";
   $("zoomLabel").textContent=Math.round(eff*100)+"%";
   drawOverlay();
+  drawRulers();
 }
 function setZoom(z){ fitMode=false; zoomVal=clamp(z,0.05,4); applyDisplay(); }
 function syncCanvasInputs(){
@@ -677,6 +736,7 @@ ovCv.addEventListener("pointerdown",e=>{
 ovCv.addEventListener("pointermove",e=>{
   const p=ptrPos(e);
   if(!drag){
+    hoverPos=p; drawRulers();
     if(crop) ovCv.style.cursor="crosshair";
     else {
       const chH=canvasHandleAt(p);
@@ -777,6 +837,7 @@ ovCv.addEventListener("pointermove",e=>{
   }
   drawCanvas(); updateStatus();
 });
+ovCv.addEventListener("pointerleave",()=>{ hoverPos=null; drawRulers(); });
 ovCv.addEventListener("pointerup",()=>{
   if(!drag) return;
   const mode=drag.mode; const wasCrop=mode==="crop";
@@ -843,6 +904,7 @@ $("canvasPreset").addEventListener("change",e=>{
 });
 document.querySelectorAll("[data-tpl]").forEach(b=>b.addEventListener("click",()=>applyTemplate(b.dataset.tpl)));
 $("saveDesignBtn").addEventListener("click",saveCurrentDesign);
+$("rulersChk").addEventListener("change",e=>{ showRulers=e.target.checked; try{ localStorage.setItem("kwikeditReglas",showRulers?"1":"0"); }catch(err){} applyRulers(); });
 $("applyCanvasSize").addEventListener("click",()=>{
   const w=clamp(Math.round(+$("canvasW").value)||1080,50,4000);
   const h=clamp(Math.round(+$("canvasH").value)||1080,50,4000);
@@ -951,6 +1013,7 @@ document.addEventListener("keydown",e=>{
     if(e.key==="Escape") cancelCrop();
     return;
   }
+  if((e.key==="r"||e.key==="R") && !e.ctrlKey && !e.metaKey && !e.altKey){ showRulers=!showRulers; try{ localStorage.setItem("kwikeditReglas",showRulers?"1":"0"); }catch(err){} applyRulers(); return; }
   if(e.key==="Escape"){ selectedId=null; renderAll(); return; }
   const l=sel(); if(!l) return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="d"){ e.preventDefault(); duplicateLayer(l.id); return; }
@@ -1070,6 +1133,7 @@ function starterProject(){
   layers[2].y=Math.round(540-layers[2].h/2)-30; layers[3].y=layers[2].y+layers[2].h+28;
 }
 function init(){
+  try{ showRulers=localStorage.getItem("kwikeditReglas")==="1"; }catch(e){}
   let restored=false;
   try{
     const saved=localStorage.getItem("editorImagenesV1");
@@ -1083,6 +1147,7 @@ function init(){
   renderAll();
   maybeShowWelcome();
   renderProjectList();
+  applyRulers();
 }
 window.addEventListener("resize",()=>{ if(fitMode) applyDisplay(); });
 if(typeof ResizeObserver!=="undefined"){ const roFit=new ResizeObserver(()=>{ if(fitMode) applyDisplay(); }); roFit.observe($("workspace")); }
@@ -1167,10 +1232,15 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
   <main>
     <div id="workspace">
       <div id="dropHint">Suelta la imagen aquí para agregarla al lienzo</div>
-      <div id="canvasWrap">
+      <div id="stageWrap" className="no-rulers">
+        <canvas id="rulerCorner"></canvas>
+        <canvas id="rulerTop"></canvas>
+        <canvas id="rulerLeft"></canvas>
+        <div id="canvasWrap">
         <canvas id="main"></canvas>
         <canvas id="overlay"></canvas>
         <div id="emptyHint"><div><b>Lienzo vacío</b><br />Sube una imagen con el botón <b>Imagen</b>,<br />arrastra un archivo aquí o pega con <b>Ctrl+V</b>.<br />Agrega texto o formas desde el panel izquierdo.</div></div>
+        </div>
       </div>
       <div id="cropBar">
         <span>✂ Recorte: arrastra esquinas y bordes</span>
@@ -1212,6 +1282,7 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
       </div>
       <button id="applyCanvasSize" style={{width:"100%"}}>Aplicar tamaño</button>
       <p className="hint" style={{marginTop:"8px"}}>Tip: sin nada seleccionado, arrastra las esquinas naranjas del lienzo para cambiar su tamaño. Mayús mantiene la proporción.</p>
+      <label className="chkRow" style={{marginTop:"8px"}} data-tooltip="Mostrar reglas con medidas en píxeles (tecla R)"><input type="checkbox" id="rulersChk" /> Mostrar reglas</label>
       <div className="row2" style={{marginTop:"10px"}}>
         <div className="field" style={{margin:"0"}}><label>Color de fondo</label><input type="color" id="bgColor" defaultValue="#ffffff" style={{width:"100%"}} /></div>
         <div className="field" style={{margin:"0"}}><label>&nbsp;</label><label className="chkRow"><input type="checkbox" id="bgTransparent" /> Fondo transparente</label></div>
@@ -1271,6 +1342,7 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
     <tr><td>V / T</td><td>Herramienta seleccionar / texto</td></tr>
     <tr><td>Ctrl+V</td><td>Pegar imagen desde el portapapeles</td></tr>
     <tr><td>Ctrl+rueda</td><td>Zoom del lienzo</td></tr>
+    <tr><td>R</td><td>Mostrar / ocultar reglas</td></tr>
     <tr><td>Esc</td><td>Salir del recorte / deseleccionar</td></tr>
    </tbody>
   </table>

@@ -121,6 +121,15 @@
   .qsBtn{ display:flex; align-items:center; gap:10px; width:100%; padding:11px 12px; margin-bottom:8px; text-align:left; font-weight:600; }
   .qsBtn svg{ width:20px; height:20px; flex:none; }
   .qsBtn .qsT{ font-size:20px; font-weight:800; width:20px; text-align:center; flex:none; }
+  /* ===== Reglas ===== */
+  #stageWrap{ display:grid; grid-template-columns:24px auto; grid-template-rows:24px auto; flex:none; }
+  #rulerCorner{ grid-area:1/1; width:24px; height:24px; background:var(--panel); display:block; }
+  #rulerTop{ grid-area:1/2; height:24px; background:var(--panel); display:block; }
+  #rulerLeft{ grid-area:2/1; width:24px; background:var(--panel); display:block; }
+  #canvasWrap{ grid-area:2/2; }
+  #stageWrap.no-rulers{ grid-template-columns:auto; grid-template-rows:auto; }
+  #stageWrap.no-rulers #rulerCorner,#stageWrap.no-rulers #rulerTop,#stageWrap.no-rulers #rulerLeft{ display:none; }
+  #stageWrap.no-rulers #canvasWrap{ grid-area:auto; }
   /* ===== Mis diseños / Stickers / Móvil ===== */
   .projItem{ display:flex; align-items:center; gap:9px; background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:6px; }
   .projThumb{ width:52px; height:38px; object-fit:cover; border-radius:5px; border:1px solid var(--line); flex:none; background:#fff; }
