@@ -78,7 +78,21 @@ function shapePath(ctx,l){
       const px=Math.cos(a)*rad, py=Math.sin(a)*rad; i?ctx.lineTo(px,py):ctx.moveTo(px,py); }
     ctx.closePath();
   }
+  else if(l.kind==="arrow"){
+    ctx.moveTo(-w/2,-h*0.18); ctx.lineTo(w*0.08,-h*0.18); ctx.lineTo(w*0.08,-h/2); ctx.lineTo(w/2,0); ctx.lineTo(w*0.08,h/2); ctx.lineTo(w*0.08,h*0.18); ctx.lineTo(-w/2,h*0.18); ctx.closePath();
+  }
   else ctx.rect(x,y,w,h);
+}
+function defaultFilter(){ return {brightness:100,contrast:100,saturate:100,grayscale:0,sepia:0}; }
+function filterStr(l){
+  const f=l.filter; if(!f) return "none";
+  const parts=[];
+  if(f.brightness&&f.brightness!==100) parts.push("brightness("+f.brightness+"%)");
+  if(f.contrast&&f.contrast!==100) parts.push("contrast("+f.contrast+"%)");
+  if(f.saturate&&f.saturate!==100) parts.push("saturate("+f.saturate+"%)");
+  if(f.grayscale) parts.push("grayscale("+f.grayscale+"%)");
+  if(f.sepia) parts.push("sepia("+f.sepia+"%)");
+  return parts.length?parts.join(" "):"none";
 }
 function drawLayer(ctx,l){
   const cx=l.x+l.w/2, cy=l.y+l.h/2;
@@ -89,7 +103,7 @@ function drawLayer(ctx,l){
     const img = ensureImg(l);
     if(img && img.complete && img.naturalWidth){
       const s=l.srcR||{sx:0,sy:0,sw:l.imgW,sh:l.imgH};
-      try{ ctx.drawImage(img,s.sx,s.sy,s.sw,s.sh,-l.w/2,-l.h/2,l.w,l.h); }catch(e){}
+      try{ ctx.filter=filterStr(l); ctx.drawImage(img,s.sx,s.sy,s.sw,s.sh,-l.w/2,-l.h/2,l.w,l.h); ctx.filter="none"; }catch(e){}
     } else { ctx.fillStyle="#333"; ctx.fillRect(-l.w/2,-l.h/2,l.w,l.h); }
   } else if(l.type==="text"){
     ctx.font = fontStr(l); ctx.fillStyle = l.color||"#000";
@@ -167,6 +181,14 @@ function drawOverlay(){
     });
   }
   ovCtx.restore();
+  if(drag && drag.guides && (drag.guides.v!==null||drag.guides.h!==null)){
+    ovCtx.save();
+    ovCtx.strokeStyle="#f2a33c"; ovCtx.lineWidth=1.5/viewScale;
+    ovCtx.setLineDash([6/viewScale,5/viewScale]);
+    if(drag.guides.v!==null){ ovCtx.beginPath(); ovCtx.moveTo(drag.guides.v,0); ovCtx.lineTo(drag.guides.v,canvasH); ovCtx.stroke(); }
+    if(drag.guides.h!==null){ ovCtx.beginPath(); ovCtx.moveTo(0,drag.guides.h); ovCtx.lineTo(canvasW,drag.guides.h); ovCtx.stroke(); }
+    ovCtx.restore();
+  }
 }
 function drawCropOverlay(){
   const l = layers.find(x=>x.id===crop.id); if(!l) return;
@@ -270,6 +292,7 @@ const EYE_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const LOCK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const UNLOCK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>';
 const COPY='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
+const TRASH_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0l-1 13a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2L6 7"/></svg>';
 
 function thumbHtml(l){
   if(l.type==="image") return imgCache.get(l.src) ? '<img src="'+l.src+'" alt="">' : '<span>IMG</span>';
@@ -355,6 +378,14 @@ function renderProps(){
     const s=l.srcR||{sx:0,sy:0,sw:l.imgW,sh:l.imgH};
     h+='<p class="hint" style="margin-bottom:8px">Imagen original: '+l.imgW+'×'+l.imgH+' px'+(s.sw!==l.imgW||s.sy||s.sx?' · recorte actual '+Math.round(s.sw)+'×'+Math.round(s.sh):'')+'</p>';
     h+='<div class="btnRow"><button id="pCrop" '+dis+'>✂ Cortar imagen</button><button id="pReplace" '+dis+'>Reemplazar</button></div>';
+    h+='<div class="btnRow"><button id="pRemoveBg" '+dis+'>Quitar fondo blanco</button></div>';
+    const fl=l.filter||(l.filter=defaultFilter());
+    h+='<div class="field" style="margin-top:10px"><label>Brillo: '+Math.round(fl.brightness)+'%</label><input type="range" data-f="brightness" min="40" max="200" value="'+fl.brightness+'" '+dis+' style="width:100%"></div>';
+    h+='<div class="field"><label>Contraste: '+Math.round(fl.contrast)+'%</label><input type="range" data-f="contrast" min="40" max="200" value="'+fl.contrast+'" '+dis+' style="width:100%"></div>';
+    h+='<div class="field"><label>Color (saturación): '+Math.round(fl.saturate)+'%</label><input type="range" data-f="saturate" min="0" max="300" value="'+fl.saturate+'" '+dis+' style="width:100%"></div>';
+    h+='<div class="field"><label>Filtros rápidos</label><div class="btnRow" style="margin-top:0">'+
+      '<button data-preset="normal">Normal</button><button data-preset="bw">Blanco y negro</button><button data-preset="sepia">Sepia</button></div>'+
+      '<div class="btnRow"><button data-preset="warm">Cálido</button><button data-preset="vintage">Vintage</button></div></div>';
     if(s.sw!==l.imgW||s.sx||s.sy) h+='<div class="btnRow"><button id="pResetCrop">Restablecer recorte</button></div>';
   }
   if(l.type==="text"){
@@ -370,7 +401,7 @@ function renderProps(){
   }
   if(l.type==="shape"){
     h+='<div class="field"><label>Tipo de forma</label><select data-p="kind" style="width:100%">'+
-       [["rect","Rectángulo"],["circle","Círculo / elipse"],["triangle","Triángulo"],["line","Línea"],["star","Estrella"]].map(([v,t])=>'<option value="'+v+'" '+(l.kind===v?"selected":"")+'>'+t+'</option>').join("")+'</select></div>';
+       [["rect","Rectángulo"],["circle","Círculo / elipse"],["triangle","Triángulo"],["line","Línea"],["star","Estrella"],["arrow","Flecha"]].map(([v,t])=>'<option value="'+v+'" '+(l.kind===v?"selected":"")+'>'+t+'</option>').join("")+'</select></div>';
     if(l.kind!=="line"){
       h+='<div class="row2"><div class="field"><label>Relleno</label><input type="color" data-p="fill" value="'+(l.fill||"#2563eb")+'" style="width:100%"></div>'+
          '<div class="field"><label>Borde</label><input type="color" data-p="stroke" value="'+(l.stroke||"#000000")+'" style="width:100%"></div></div>';
@@ -394,6 +425,12 @@ function bindProps(l){
   const afterProp=(layer,commit)=>{ if(layer.type==="text") refreshText(layer); drawCanvas(); updateStatus(); if(commit){ commitHistory(); renderProps(); renderLayers(); } };
   document.querySelectorAll("#props [data-p]").forEach(el=>{
     const k=el.dataset.p;
+    if(el.dataset.f){
+      const fname=el.dataset.f;
+      el.addEventListener("input",()=>{ if(!l.filter) l.filter=defaultFilter(); l.filter[fname]=parseFloat(el.value)||0; drawCanvas(); });
+      el.addEventListener("change",()=>{ if(!l.filter) l.filter=defaultFilter(); l.filter[fname]=parseFloat(el.value)||0; afterProp(l,true); });
+      return;
+    }
     if(el.type==="range"||el.type==="number"){ num(el,v=>{ if(isNaN(v))return; const prop= k==="opacity"?"opacity":(k==="rotNum"?"rot":k); l[prop]= prop==="opacity"? v/100 : (prop==="rot"? (((v+540)%360)-180) : v); }); }
     else if(el.type==="color"){ el.addEventListener("input",()=>{ l[k]=el.value; afterProp(l,false); }); el.addEventListener("change",()=>afterProp(l,true)); }
     else if(k==="noFill"){ el.addEventListener("change",()=>{ l.fill = el.checked? null : "#2563eb"; afterProp(l,true); }); }
@@ -402,6 +439,16 @@ function bindProps(l){
   });
   const on=(id,fn)=>{ const b=$(id); if(b) b.addEventListener("click",fn); };
   on("pCrop",()=>startCrop(l));
+  on("pRemoveBg",()=>removeWhiteBg(l));
+  document.querySelectorAll("[data-preset]").forEach(b=>b.addEventListener("click",()=>{
+    const p=b.dataset.preset;
+    l.filter = p==="bw" ? {brightness:102,contrast:118,saturate:0,grayscale:100,sepia:0}
+      : p==="sepia" ? {brightness:104,contrast:106,saturate:95,grayscale:0,sepia:85}
+      : p==="warm" ? {brightness:105,contrast:102,saturate:135,grayscale:0,sepia:28}
+      : p==="vintage" ? {brightness:108,contrast:88,saturate:82,grayscale:0,sepia:48}
+      : defaultFilter();
+    afterProp(l,true);
+  }));
   on("pReplace",()=>{ $("replaceInput").dataset.target=l.id; $("replaceInput").click(); });
   on("pResetCrop",()=>{ const os=l.srcR||{sw:l.imgW,sh:l.imgH}; l.w=l.w*l.imgW/os.sw; l.h=l.h*l.imgH/os.sh; l.srcR={sx:0,sy:0,sw:l.imgW,sh:l.imgH}; commitHistory(); renderAll(); });
   on("pBold",()=>{ l.bold=!l.bold; afterProp(l,true); });
@@ -470,7 +517,8 @@ const SHAPE_DEFS={
   circle:{name:"Círculo",w:300,h:300,fill:"#16a34a"},
   triangle:{name:"Triángulo",w:320,h:280,fill:"#dc2626"},
   line:{name:"Línea",w:380,h:8,fill:"#111827"},
-  star:{name:"Estrella",w:300,h:300,fill:"#f59e0b"}
+  star:{name:"Estrella",w:300,h:300,fill:"#f59e0b"},
+  arrow:{name:"Flecha",w:340,h:180,fill:"#f59e0b"}
 };
 function addShapeLayer(kind){
   const d=SHAPE_DEFS[kind];
@@ -482,6 +530,47 @@ function readImageFile(file, replaceId){
   const r=new FileReader();
   r.onload=()=>addImageDataUrl(String(r.result), file.name.replace(/\.[^.]+$/,"")||"Imagen", replaceId);
   r.readAsDataURL(file);
+}
+
+function removeWhiteBg(l){
+  if(!l||l.type!=="image") return;
+  const img=ensureImg(l);
+  if(!img||!img.complete||!img.naturalWidth){ alert("Espera a que cargue la imagen e inténtalo de nuevo."); return; }
+  if(!confirm("Esto quita el fondo blanco uniforme de la imagen y lo vuelve transparente. ¿Seguir?")) return;
+  const hint=$("stHint"); const prevHint=hint.textContent;
+  hint.textContent="Quitando fondo blanco…";
+  setTimeout(()=>{
+    try{
+      const c=document.createElement("canvas"); c.width=l.imgW; c.height=l.imgH;
+      const x=c.getContext("2d",{willReadFrequently:true});
+      x.drawImage(img,0,0,l.imgW,l.imgH);
+      const id=x.getImageData(0,0,c.width,c.height); const d=id.data;
+      const W=c.width,H=c.height;
+      const isBg=(idx)=>{ const r=d[idx],g=d[idx+1],b=d[idx+2]; const mx=Math.max(r,g,b),mn=Math.min(r,g,b); return mn>195 && (mx-mn)<45; };
+      const seen=new Uint8Array(W*H); const stack=[];
+      for(let px=0;px<W;px++){ stack.push(px,(H-1)*W+px); }
+      for(let py=0;py<H;py++){ stack.push(py*W,py*W+(W-1)); }
+      while(stack.length){
+        const cur=stack.pop(); if(seen[cur]) continue;
+        if(!isBg(cur*4)) continue;
+        seen[cur]=1;
+        const cx=cur%W, cy=(cur-cx)/W;
+        if(cx>0) stack.push(cur-1); if(cx<W-1) stack.push(cur+1);
+        if(cy>0) stack.push(cur-W); if(cy<H-1) stack.push(cur+W);
+      }
+      for(let p=0;p<W*H;p++){
+        if(!seen[p]) continue;
+        const idx=p*4; const mn=Math.min(d[idx],d[idx+1],d[idx+2]);
+        const a=clamp((255-mn-18)/62,0,1);
+        d[idx+3]=Math.round(d[idx+3]*a);
+      }
+      x.putImageData(id,0,0);
+      l.src=c.toDataURL("image/png");
+      ensureImg(l);
+      commitHistory(); renderAll();
+      hint.textContent=prevHint;
+    }catch(err){ hint.textContent=prevHint; alert("No se pudo quitar el fondo de esta imagen."); }
+  },30);
 }
 
 /* ============ Recorte (crop) ============ */
@@ -588,6 +677,16 @@ ovCv.addEventListener("pointermove",e=>{
   if(drag.mode==="move"){
     let nx=drag.orig.x+dx, ny=drag.orig.y+dy;
     if($("snapChk").checked){ nx=Math.round(nx/10)*10; ny=Math.round(ny/10)*10; }
+    const tol=8/viewScale, gx=[0,canvasW/2,canvasW], gy=[0,canvasH/2,canvasH];
+    layers.forEach(o=>{ if(o.id!==l.id && o.visible){ gx.push(o.x,o.x+o.w/2,o.x+o.w); gy.push(o.y,o.y+o.h/2,o.y+o.h); } });
+    drag.guides={v:null,h:null};
+    const snapAxis=(pos,size,targets)=>{
+      const mine=[pos,pos+size/2,pos+size]; let bestD=0,bestT=null,bd=tol;
+      targets.forEach(t=>mine.forEach(m=>{ const dd=t-m; if(Math.abs(dd)<bd){ bd=Math.abs(dd); bestD=dd; bestT=t; } }));
+      return bestT===null?null:{d:bestD,t:bestT};
+    };
+    const sgx=snapAxis(nx,l.w,gx); if(sgx){ nx+=sgx.d; drag.guides.v=sgx.t; }
+    const sgy=snapAxis(ny,l.h,gy); if(sgy){ ny+=sgy.d; drag.guides.h=sgy.t; }
     l.x=nx; l.y=ny;
   } else if(drag.mode==="rotate"){
     const c=centerOf(l);
@@ -667,10 +766,14 @@ $("toolUpload").addEventListener("click",()=>$("fileInput").click());
 $("fileInput").addEventListener("change",e=>{ [...e.target.files].forEach(f=>readImageFile(f)); e.target.value=""; });
 $("toolCrop").addEventListener("click",()=>{ const l=sel(); if(!l||l.type!=="image"){ alert("Selecciona primero una capa de imagen para cortarla."); return; } crop?applyCrop():startCrop(l); });
 $("toolText").addEventListener("click",addTextLayer);
+$("toolSticker").addEventListener("click",e=>{ e.stopPropagation(); $("stickerPop").classList.toggle("open"); });
+document.querySelectorAll("[data-emoji]").forEach(b=>b.addEventListener("click",()=>{ addStickerLayer(b.dataset.emoji); $("stickerPop").classList.remove("open"); }));
+document.addEventListener("click",e=>{ const pop=$("stickerPop"); if(pop && pop.classList.contains("open") && !pop.contains(e.target) && !$("toolSticker").contains(e.target)) pop.classList.remove("open"); });
 document.querySelectorAll("[data-shape]").forEach(b=>b.addEventListener("click",()=>addShapeLayer(b.dataset.shape)));
 $("cropApply").addEventListener("click",applyCrop);
 $("cropCancel").addEventListener("click",cancelCrop);
 $("selDup").addEventListener("click",()=>{ const l=sel(); if(l) duplicateLayer(l.id); });
+$("selCenter").addEventListener("click",()=>{ const l=sel(); if(l){ l.x=Math.round((canvasW-l.w)/2); l.y=Math.round((canvasH-l.h)/2); commitHistory(); renderAll(); } });
 $("selFlipX").addEventListener("click",()=>{ const l=sel(); if(l){ l.flipX=!l.flipX; commitHistory(); renderAll(); } });
 $("selFlipY").addEventListener("click",()=>{ const l=sel(); if(l){ l.flipY=!l.flipY; commitHistory(); renderAll(); } });
 $("selCrop").addEventListener("click",()=>{ const l=sel(); if(l && l.type==="image") startCrop(l); });
@@ -688,6 +791,8 @@ $("canvasPreset").addEventListener("change",e=>{
   const [w,h]=e.target.value.split("x").map(Number);
   $("canvasW").value=w; $("canvasH").value=h;
 });
+document.querySelectorAll("[data-tpl]").forEach(b=>b.addEventListener("click",()=>applyTemplate(b.dataset.tpl)));
+$("saveDesignBtn").addEventListener("click",saveCurrentDesign);
 $("applyCanvasSize").addEventListener("click",()=>{
   const w=clamp(Math.round(+$("canvasW").value)||1080,50,4000);
   const h=clamp(Math.round(+$("canvasH").value)||1080,50,4000);
@@ -745,15 +850,19 @@ if($("welcomeDlg")){
 
 /* Exportar */
 function exportImage(kind){
-  const cv=document.createElement("canvas"); cv.width=canvasW; cv.height=canvasH;
+  const targetW=parseInt(($("exportSize")&&$("exportSize").value)||"0",10)||0;
+  const sc=targetW? targetW/canvasW : 1;
+  const outW=Math.max(1,Math.round(canvasW*sc)), outH=Math.max(1,Math.round(canvasH*sc));
+  const cv=document.createElement("canvas"); cv.width=outW; cv.height=outH;
   const ctx=cv.getContext("2d");
+  ctx.scale(sc,sc);
   if(kind==="jpg"){ ctx.fillStyle=bgTransparent?"#ffffff":bgColor; ctx.fillRect(0,0,canvasW,canvasH); }
   const keepT=bgTransparent;
   if(kind==="jpg"){ const old=bgTransparent; bgTransparent=true; drawMainTo(ctx,canvasW,canvasH); bgTransparent=old; }
   else drawMainTo(ctx,canvasW,canvasH);
   const a=document.createElement("a");
   const base=($("projectName").value||"diseno").trim().replace(/[^\w\-áéíóúñ]+/gi,"-");
-  a.download=base+(kind==="png"?".png":".jpg");
+  a.download=base+(targetW?("-"+targetW+"px"):"")+(kind==="png"?".png":".jpg");
   a.href=cv.toDataURL(kind==="png"?"image/png":"image/jpeg",0.92);
   a.click();
 }
@@ -807,6 +916,97 @@ document.addEventListener("keyup",e=>{
 });
 
 /* ============ Inicio ============ */
+function tplText(name,text,x,y,w,size,color,bold,align){
+  return {id:uid(),type:"text",name,text,fontSize:size,fontFamily:"Arial",color,bold:!!bold,italic:false,align:align||"center",x,y,w,rot:0,opacity:1,visible:true,locked:false};
+}
+function tplShape(kind,name,x,y,w,h,fill,strokeW,strokeCol){
+  return {id:uid(),type:"shape",kind,name,fill,stroke:strokeCol||"#000000",strokeWidth:strokeW||0,x,y,w,h,rot:0,opacity:1,visible:true,locked:false};
+}
+const TEMPLATES={
+  post:{w:1080,h:1080,bg:"#ffffff",build:()=>[
+    tplShape("rect","Fondo",70,70,940,940,"#dbeafe"),
+    tplShape("circle","Círculo",760,110,200,200,"#f59e0b"),
+    tplText("Título","Tu oferta aquí",190,400,700,84,"#0f172a",true),
+    tplText("Subtítulo","Escribe tu mensaje",240,565,600,38,"#475569")
+  ]},
+  story:{w:1080,h:1920,bg:"#111827",build:()=>[
+    tplShape("circle","Círculo",640,140,300,300,"#f59e0b"),
+    tplText("Etiqueta","DESLIZA",190,540,700,64,"#f59e0b",true),
+    tplText("Título","Tu historia aquí",140,650,800,92,"#ffffff",true),
+    tplText("Subtítulo","Toca para agregar tu foto o texto",190,810,700,36,"#cbd5e1"),
+    tplShape("rect","Botón",290,1500,500,92,"#2ea6a0"),
+    tplText("Texto botón","EMPIEZA AHORA",290,1526,500,40,"#ffffff",true)
+  ]},
+  youtube:{w:1920,h:1080,bg:"#b91c1c",build:()=>[
+    tplText("Título","NUEVO\nVIDEO",120,320,950,150,"#ffffff",true,"left"),
+    tplText("Subtítulo","Mira el video completo",125,620,900,52,"#fecaca",false,"left"),
+    tplShape("circle","Círculo",1350,300,420,420,"#ffffff"),
+    tplText("Play","▶",1350,425,420,170,"#b91c1c",true)
+  ]},
+  product:{w:1080,h:1080,bg:"#ffffff",build:()=>[
+    tplShape("rect","Marco",90,90,900,900,"#ffffff",4,"#94a3b8"),
+    tplText("Título","Tu producto aquí",190,340,700,72,"#334155",true),
+    tplText("Subtítulo","Foto del producto",240,475,600,38,"#94a3b8"),
+    tplText("Precio","$ 000",290,720,500,92,"#16a34a",true)
+  ]}
+};
+function applyTemplate(key){
+  const T=TEMPLATES[key]; if(!T) return;
+  if(layers.length && !confirm("Aplicar la plantilla reemplazará tu diseño actual. Podrás deshacerlo con Ctrl+Z.\n¿Seguir?")) return;
+  canvasW=T.w; canvasH=T.h; bgColor=T.bg; bgTransparent=false;
+  layers=T.build();
+  layers.forEach(l=>{ if(l.type==="text") refreshText(l); });
+  selectedId=null;
+  if(crop){ crop=null; $("cropBar").style.display="none"; toolButtonsState(); }
+  sizeCanvases(); syncCanvasInputs(); applyDisplay();
+  commitHistory(); renderAll();
+}
+function addStickerLayer(emoji){
+  const l={id:uid(),type:"text",name:"Sticker",text:emoji,fontSize:130,fontFamily:"Arial",color:"#111827",bold:false,italic:false,align:"center",x:Math.round((canvasW-180)/2),y:Math.round((canvasH-160)/2),w:180,rot:0,opacity:1,visible:true,locked:false};
+  refreshText(l);
+  l.y=Math.round((canvasH-l.h)/2);
+  addLayer(l);
+}
+const PROJECTS_KEY="kwikeditProyectosV1";
+function loadProjects(){ try{ const a=JSON.parse(localStorage.getItem(PROJECTS_KEY)||"[]"); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function persistProjects(list){ try{ localStorage.setItem(PROJECTS_KEY,JSON.stringify(list)); return true; }catch(e){ return false; } }
+function makeThumb(){
+  const tw=160, th=Math.max(1,Math.round(tw*canvasH/canvasW));
+  const c=document.createElement("canvas"); c.width=tw; c.height=th;
+  const x=c.getContext("2d"); x.scale(tw/canvasW,th/canvasH);
+  drawMainTo(x,canvasW,canvasH);
+  return c.toDataURL("image/jpeg",0.72);
+}
+function renderProjectList(){
+  const box=$("projectList"); if(!box) return;
+  const list=loadProjects();
+  if(!list.length){ box.innerHTML='<p class="hint">Todavía no guardaste diseños aquí. Usa «Guardar diseño» para guardar varios y reabrirlos cuando quieras.</p>'; return; }
+  box.innerHTML="";
+  list.forEach(p=>{
+    const d=document.createElement("div"); d.className="projItem";
+    d.innerHTML='<img class="projThumb" src="'+p.thumb+'" alt="">'+
+      '<div class="projMeta"><div class="projName">'+escapeHtml(p.name)+'</div><div class="projDate">'+new Date(p.ts).toLocaleDateString("es")+'</div></div>'+
+      '<button class="projOpen">Abrir</button>'+
+      '<button class="iconBtn tt-left" data-tooltip="Borrar diseño" aria-label="Borrar diseño">'+TRASH_SVG+'</button>';
+    d.querySelector(".projOpen").addEventListener("click",()=>{
+      if(!confirm("Abrir «"+p.name+"» reemplazará tu diseño actual. ¿Seguir?")) return;
+      restoreFrom(p.data); commitHistory();
+    });
+    d.querySelector(".iconBtn").addEventListener("click",()=>{
+      if(!confirm("¿Borrar el diseño «"+p.name+"»?")) return;
+      persistProjects(loadProjects().filter(x=>x.id!==p.id));
+      renderProjectList();
+    });
+    box.appendChild(d);
+  });
+}
+function saveCurrentDesign(){
+  const name=($("projectName").value||"Mi diseño").trim()||"Mi diseño";
+  const list=loadProjects();
+  list.unshift({id:uid(),name,ts:Date.now(),thumb:makeThumb(),data:serialize()});
+  if(!persistProjects(list.slice(0,24))){ alert("No quedó espacio en el navegador para guardar más diseños. Borra algunos diseños guardados e inténtalo de nuevo."); return; }
+  renderProjectList();
+}
 function starterProject(){
   canvasW=1080; canvasH=1080; bgColor="#ffffff"; bgTransparent=false;
   layers=[
@@ -832,6 +1032,7 @@ function init(){
   resetHistory();
   renderAll();
   maybeShowWelcome();
+  renderProjectList();
 }
 window.addEventListener("resize",()=>{ if(fitMode) applyDisplay(); });
 init();
@@ -881,12 +1082,34 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
     <button className="toolBtn tt-right" id="toolText" data-tooltip="Agregar texto (tecla T)" aria-label="Agregar texto">
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h16v3h-6v12h3v3H7v-3h3V7H4z"/></svg>Texto
     </button>
+    <button className="toolBtn tt-right" id="toolSticker" data-tooltip="Agregar un sticker (emoji grande)" aria-label="Agregar sticker">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="0.6" fill="currentColor"/><circle cx="15" cy="10" r="0.6" fill="currentColor"/><path d="M8.5 14.5c1 1.6 2.2 2.4 3.5 2.4s2.5-.8 3.5-2.4"/></svg>Stickers
+    </button>
+    <div id="stickerPop" className="stickerPop">
+      <button type="button" className="stickerBtn" data-emoji="⭐">⭐</button>
+      <button type="button" className="stickerBtn" data-emoji="❤️">❤️</button>
+      <button type="button" className="stickerBtn" data-emoji="🔥">🔥</button>
+      <button type="button" className="stickerBtn" data-emoji="🎉">🎉</button>
+      <button type="button" className="stickerBtn" data-emoji="👍">👍</button>
+      <button type="button" className="stickerBtn" data-emoji="💡">💡</button>
+      <button type="button" className="stickerBtn" data-emoji="✅">✅</button>
+      <button type="button" className="stickerBtn" data-emoji="⬆️">⬆️</button>
+      <button type="button" className="stickerBtn" data-emoji="➡️">➡️</button>
+      <button type="button" className="stickerBtn" data-emoji="💬">💬</button>
+      <button type="button" className="stickerBtn" data-emoji="🎁">🎁</button>
+      <button type="button" className="stickerBtn" data-emoji="⚽">⚽</button>
+      <button type="button" className="stickerBtn" data-emoji="🚀">🚀</button>
+      <button type="button" className="stickerBtn" data-emoji="👀">👀</button>
+      <button type="button" className="stickerBtn" data-emoji="💯">💯</button>
+      <button type="button" className="stickerBtn" data-emoji="🌟">🌟</button>
+    </div>
     <div className="toolsLabel">Formas</div>
     <button className="toolBtn tt-right" data-shape="rect" data-tooltip="Agregar un rectángulo" aria-label="Agregar rectángulo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>Rectángulo</button>
     <button className="toolBtn tt-right" data-shape="circle" data-tooltip="Agregar un círculo o elipse" aria-label="Agregar círculo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="8"/></svg>Círculo</button>
     <button className="toolBtn tt-right" data-shape="triangle" data-tooltip="Agregar un triángulo" aria-label="Agregar triángulo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 4L21 20H3z"/></svg>Triángulo</button>
     <button className="toolBtn tt-right" data-shape="line" data-tooltip="Agregar una línea" aria-label="Agregar línea"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 12h16"/></svg>Línea</button>
     <button className="toolBtn tt-right" data-shape="star" data-tooltip="Agregar una estrella" aria-label="Agregar estrella"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6L3.2 9.4l6.1-.8z"/></svg>Estrella</button>
+    <button className="toolBtn tt-right" data-shape="arrow" data-tooltip="Agregar una flecha" aria-label="Agregar flecha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M3 12h11M11 5l7 7-7 7"/></svg>Flecha</button>
   </aside>
 
   {/* Lienzo */}
@@ -906,6 +1129,7 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
     </div>
     <div id="selBar">
       <span id="selBarName"></span>
+      <button id="selCenter">Centrar</button>
       <button id="selDup">Duplicar</button>
       <button id="selFlipX">Voltear ↔</button>
       <button id="selFlipY">Voltear ↕</button>
@@ -940,6 +1164,31 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
         <div className="field" style={{margin:"0"}}><label>Color de fondo</label><input type="color" id="bgColor" defaultValue="#ffffff" style={{width:"100%"}} /></div>
         <div className="field" style={{margin:"0"}}><label>&nbsp;</label><label className="chkRow"><input type="checkbox" id="bgTransparent" /> Fondo transparente</label></div>
       </div>
+      <div className="field" style={{marginTop:"10px"}}><label>Exportar a lo ancho</label>
+        <select id="exportSize" style={{width:"100%"}}>
+          <option value="0">Tamaño original</option>
+          <option value="1920">1920 px (grande)</option>
+          <option value="1080">1080 px (redes sociales)</option>
+          <option value="512">512 px (ligero)</option>
+        </select>
+      </div>
+    </section>
+
+    <section className="section">
+      <h3>Plantillas</h3>
+      <div className="row2">
+        <button data-tpl="post">Post cuadrado</button>
+        <button data-tpl="story">Historia (vertical)</button>
+        <button data-tpl="youtube">Portada de video</button>
+        <button data-tpl="product">Foto de producto</button>
+      </div>
+      <p className="hint" style={{marginTop:"8px"}}>Empiezas con un diseño listo y cambias textos y colores. Reemplaza el diseño actual (puedes deshacer con Ctrl+Z).</p>
+    </section>
+
+    <section className="section">
+      <h3>Mis diseños</h3>
+      <button id="saveDesignBtn" style={{width:"100%"}}>Guardar diseño actual</button>
+      <div id="projectList" style={{marginTop:"10px",display:"flex",flexDirection:"column",gap:"8px"}}></div>
     </section>
 
     <section className="section" id="propsSection">

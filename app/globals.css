@@ -121,4 +121,23 @@
   .qsBtn{ display:flex; align-items:center; gap:10px; width:100%; padding:11px 12px; margin-bottom:8px; text-align:left; font-weight:600; }
   .qsBtn svg{ width:20px; height:20px; flex:none; }
   .qsBtn .qsT{ font-size:20px; font-weight:800; width:20px; text-align:center; flex:none; }
+  /* ===== Mis diseños / Stickers / Móvil ===== */
+  .projItem{ display:flex; align-items:center; gap:9px; background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:6px; }
+  .projThumb{ width:52px; height:38px; object-fit:cover; border-radius:5px; border:1px solid var(--line); flex:none; background:#fff; }
+  .projMeta{ flex:1; min-width:0; }
+  .projName{ font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .projDate{ font-size:11px; color:var(--muted); }
+  .projOpen{ padding:6px 10px; font-size:12px; flex:none; }
+  .stickerPop{ position:absolute; left:calc(100% + 10px); top:238px; z-index:90; display:none; grid-template-columns:repeat(4,44px); gap:6px; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px; box-shadow:0 12px 32px rgba(0,0,0,.55); }
+  .stickerPop.open{ display:grid; }
+  .stickerBtn{ padding:8px 0; font-size:22px; line-height:1; background:var(--panel2); }
+  @media (max-width:860px){
+    header{ overflow-x:auto; }
+    header > *{ flex:none; }
+    #app{ grid-template-columns:60px 1fr; grid-template-rows:minmax(0,1fr) 42vh; height:calc(100dvh - 50px); }
+    #side{ grid-column:1/-1; grid-row:2; border-left:none; border-top:1px solid var(--line); }
+    #selBar button{ padding:10px 12px; font-size:13px; }
+    .iconBtn{ width:36px; height:36px; }
+    .stickerPop{ top:150px; }
+  }
   @media (max-width:900px){ #app{ grid-template-columns:60px 1fr 250px; } header input#projectName{ display:none; } .zoomHud{ min-width:auto; } }
