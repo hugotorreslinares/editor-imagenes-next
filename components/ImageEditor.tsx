@@ -127,7 +127,7 @@ function drawLayer(ctx,l){
 function drawMainTo(ctx,W,H){
   ctx.save(); ctx.clearRect(0,0,W,H);
   if(!bgTransparent){ ctx.fillStyle=bgColor; ctx.fillRect(0,0,W,H); }
-  layers.filter(l=>l.visible).forEach(l=>drawLayer(ctx,l));
+  layers.filter(l=>l.visible).forEach(l=>{ if(l.type==="shape"&&l.kind==="pixelate") drawPixelate(ctx,l); else drawLayer(ctx,l); });
   ctx.restore();
 }
 function drawCanvas(){ drawMainTo(mainCtx,canvasW,canvasH); drawOverlay(); drawRulers(); }
@@ -455,7 +455,7 @@ function renderProps(){
     const s=l.srcR||{sx:0,sy:0,sw:l.imgW,sh:l.imgH};
     h+='<p class="hint" style="margin-bottom:8px">Imagen original: '+l.imgW+'×'+l.imgH+' px'+(s.sw!==l.imgW||s.sy||s.sx?' · recorte actual '+Math.round(s.sw)+'×'+Math.round(s.sh):'')+'</p>';
     h+='<div class="btnRow"><button id="pCrop" '+dis+'>✂ Cortar imagen</button><button id="pReplace" '+dis+'>Reemplazar</button></div>';
-    h+='<div class="btnRow"><button id="pRemoveBg" '+dis+'>Quitar fondo blanco</button></div>';
+    h+='<div class="btnRow"><button id="pRemoveBg" '+dis+'>Quitar fondo</button><button id="pEnhance" '+dis+'>Mejorar foto</button></div>';
     const fl=l.filter||(l.filter=defaultFilter());
     h+='<div class="field" style="margin-top:10px"><label>Brillo: '+Math.round(fl.brightness)+'%</label><input type="range" data-f="brightness" min="40" max="200" value="'+fl.brightness+'" '+dis+' style="width:100%"></div>';
     h+='<div class="field"><label>Contraste: '+Math.round(fl.contrast)+'%</label><input type="range" data-f="contrast" min="40" max="200" value="'+fl.contrast+'" '+dis+' style="width:100%"></div>';
@@ -478,8 +478,11 @@ function renderProps(){
   }
   if(l.type==="shape"){
     h+='<div class="field"><label>Tipo de forma</label><select data-p="kind" style="width:100%">'+
-       [["rect","Rectángulo"],["circle","Círculo / elipse"],["triangle","Triángulo"],["line","Línea"],["star","Estrella"],["arrow","Flecha"]].map(([v,t])=>'<option value="'+v+'" '+(l.kind===v?"selected":"")+'>'+t+'</option>').join("")+'</select></div>';
-    if(l.kind!=="line"){
+       [["rect","Rectángulo"],["circle","Círculo / elipse"],["triangle","Triángulo"],["line","Línea"],["star","Estrella"],["arrow","Flecha"],["pixelate","Censurar (píxeles)"]].map(([v,t])=>'<option value="'+v+'" '+(l.kind===v?"selected":"")+'>'+t+'</option>').join("")+'</select></div>';
+    if(l.kind==="pixelate"){
+      h+='<p class="hint" style="margin-bottom:9px">Censura tapando con píxeles lo que quede debajo de esta forma. Mueve y redimensiona el rectángulo para cubrir lo que quieres ocultar.</p>';
+      h+='<div class="field"><label>Tamaño del píxel: '+Math.round(l.pixelSize||14)+' px</label><input type="range" data-p="pixelSize" min="6" max="40" value="'+Math.round(l.pixelSize||14)+'" style="width:100%"></div>';
+    } else if(l.kind!=="line"){
       h+='<div class="row2"><div class="field"><label>Relleno</label><input type="color" data-p="fill" value="'+(l.fill||"#2563eb")+'" style="width:100%"></div>'+
          '<div class="field"><label>Borde</label><input type="color" data-p="stroke" value="'+(l.stroke||"#000000")+'" style="width:100%"></div></div>';
       h+='<label class="chkRow" style="margin-bottom:9px"><input type="checkbox" data-p="noFill" '+(l.fill===null?"checked":"")+'> Sin relleno</label>';
@@ -517,6 +520,7 @@ function bindProps(l){
   const on=(id,fn)=>{ const b=$(id); if(b) b.addEventListener("click",fn); };
   on("pCrop",()=>startCrop(l));
   on("pRemoveBg",()=>removeWhiteBg(l));
+  on("pEnhance",()=>enhanceImage(l));
   document.querySelectorAll("[data-preset]").forEach(b=>b.addEventListener("click",()=>{
     const p=b.dataset.preset;
     l.filter = p==="bw" ? {brightness:102,contrast:118,saturate:0,grayscale:100,sepia:0}
@@ -595,7 +599,8 @@ const SHAPE_DEFS={
   triangle:{name:"Triángulo",w:320,h:280,fill:"#dc2626"},
   line:{name:"Línea",w:380,h:8,fill:"#111827"},
   star:{name:"Estrella",w:300,h:300,fill:"#f59e0b"},
-  arrow:{name:"Flecha",w:340,h:180,fill:"#f59e0b"}
+  arrow:{name:"Flecha",w:340,h:180,fill:"#f59e0b"},
+  pixelate:{name:"Censurar",w:300,h:180,fill:"#94a3b8"}
 };
 function addShapeLayer(kind){
   const d=SHAPE_DEFS[kind];
@@ -609,39 +614,45 @@ function readImageFile(file, replaceId){
   r.readAsDataURL(file);
 }
 
+function floodRemove(x,W,H){
+  const id=x.getImageData(0,0,W,H); const d=id.data;
+  const cornerAvg=(cx,cy)=>{ let sr=0,sg=0,sb=0,n=0; for(let yy=cy;yy<cy+4;yy++) for(let xx=cx;xx<cx+4;xx++){ if(xx<0||yy<0||xx>=W||yy>=H) continue; const ii=(yy*W+xx)*4; sr+=d[ii]; sg+=d[ii+1]; sb+=d[ii+2]; n++; } return n?[sr/n,sg/n,sb/n]:[255,255,255]; };
+  const c1=cornerAvg(0,0),c2=cornerAvg(W-4,0),c3=cornerAvg(0,H-4),c4=cornerAvg(W-4,H-4);
+  const bg=[(c1[0]+c2[0]+c3[0]+c4[0])/4,(c1[1]+c2[1]+c3[1]+c4[1])/4,(c1[2]+c2[2]+c3[2]+c4[2])/4];
+  const bgDist=(idx)=>{ const dr=d[idx]-bg[0],dg=d[idx+1]-bg[1],db=d[idx+2]-bg[2]; return Math.sqrt(dr*dr+dg*dg+db*db); };
+  const isBg=(idx)=>bgDist(idx)<52;
+  const seen=new Uint8Array(W*H); const stack=[];
+  for(let px=0;px<W;px++){ stack.push(px,(H-1)*W+px); }
+  for(let py=0;py<H;py++){ stack.push(py*W,py*W+(W-1)); }
+  while(stack.length){
+    const cur=stack.pop(); if(seen[cur]) continue;
+    if(!isBg(cur*4)) continue;
+    seen[cur]=1;
+    const cx=cur%W, cy=(cur-cx)/W;
+    if(cx>0) stack.push(cur-1); if(cx<W-1) stack.push(cur+1);
+    if(cy>0) stack.push(cur-W); if(cy<H-1) stack.push(cur+W);
+  }
+  for(let p=0;p<W*H;p++){
+    if(!seen[p]) continue;
+    const idx=p*4;
+    const a=clamp((bgDist(idx)-16)/46,0,1);
+    d[idx+3]=Math.round(d[idx+3]*a);
+  }
+  x.putImageData(id,0,0);
+}
 function removeWhiteBg(l){
   if(!l||l.type!=="image") return;
   const img=ensureImg(l);
   if(!img||!img.complete||!img.naturalWidth){ alert("Espera a que cargue la imagen e inténtalo de nuevo."); return; }
-  if(!confirm("Esto quita el fondo blanco uniforme de la imagen y lo vuelve transparente. ¿Seguir?")) return;
+  if(!confirm("Esto quita el fondo de color uniforme de la imagen (lo detecta por las esquinas) y lo vuelve transparente. ¿Seguir?")) return;
   const hint=$("stHint"); const prevHint=hint.textContent;
-  hint.textContent="Quitando fondo blanco…";
+  hint.textContent="Quitando fondo…";
   setTimeout(()=>{
     try{
       const c=document.createElement("canvas"); c.width=l.imgW; c.height=l.imgH;
       const x=c.getContext("2d",{willReadFrequently:true});
       x.drawImage(img,0,0,l.imgW,l.imgH);
-      const id=x.getImageData(0,0,c.width,c.height); const d=id.data;
-      const W=c.width,H=c.height;
-      const isBg=(idx)=>{ const r=d[idx],g=d[idx+1],b=d[idx+2]; const mx=Math.max(r,g,b),mn=Math.min(r,g,b); return mn>195 && (mx-mn)<45; };
-      const seen=new Uint8Array(W*H); const stack=[];
-      for(let px=0;px<W;px++){ stack.push(px,(H-1)*W+px); }
-      for(let py=0;py<H;py++){ stack.push(py*W,py*W+(W-1)); }
-      while(stack.length){
-        const cur=stack.pop(); if(seen[cur]) continue;
-        if(!isBg(cur*4)) continue;
-        seen[cur]=1;
-        const cx=cur%W, cy=(cur-cx)/W;
-        if(cx>0) stack.push(cur-1); if(cx<W-1) stack.push(cur+1);
-        if(cy>0) stack.push(cur-W); if(cy<H-1) stack.push(cur+W);
-      }
-      for(let p=0;p<W*H;p++){
-        if(!seen[p]) continue;
-        const idx=p*4; const mn=Math.min(d[idx],d[idx+1],d[idx+2]);
-        const a=clamp((255-mn-18)/62,0,1);
-        d[idx+3]=Math.round(d[idx+3]*a);
-      }
-      x.putImageData(id,0,0);
+      floodRemove(x,c.width,c.height);
       l.src=c.toDataURL("image/png");
       ensureImg(l);
       commitHistory(); renderAll();
@@ -904,6 +915,15 @@ $("canvasPreset").addEventListener("change",e=>{
 });
 document.querySelectorAll("[data-tpl]").forEach(b=>b.addEventListener("click",()=>applyTemplate(b.dataset.tpl)));
 $("saveDesignBtn").addEventListener("click",saveCurrentDesign);
+$("shareDesignBtn").addEventListener("click",async()=>{
+  const code=encLink(serialize());
+  if(code.length>18000){ alert("Este diseño es muy grande para compartirlo por link (suele pasar con muchas fotos). Usa «Guardar» para compartir el archivo .json."); return; }
+  const url=location.origin+location.pathname+"#d="+code;
+  try{ await navigator.clipboard.writeText(url); alert("¡Link copiado! Quien lo abra verá tu diseño tal cual, sin cuenta."); }
+  catch(e){ prompt("Copia este link para compartir tu diseño:",url); }
+});
+$("batchBtn").addEventListener("click",()=>$("batchInput").click());
+$("batchInput").addEventListener("change",e=>{ const fs=[...e.target.files]; e.target.value=""; if(fs.length) processBatch(fs); });
 $("rulersChk").addEventListener("change",e=>{ showRulers=e.target.checked; try{ localStorage.setItem("kwikeditReglas",showRulers?"1":"0"); }catch(err){} applyRulers(); });
 $("applyCanvasSize").addEventListener("click",()=>{
   const w=clamp(Math.round(+$("canvasW").value)||1080,50,4000);
@@ -961,25 +981,72 @@ if($("welcomeDlg")){
 }
 
 /* Exportar */
-function exportImage(kind){
-  const targetW=parseInt(($("exportSize")&&$("exportSize").value)||"0",10)||0;
+function buildExportCanvas(kind,targetW,forceWhite){
   const sc=targetW? targetW/canvasW : 1;
   const outW=Math.max(1,Math.round(canvasW*sc)), outH=Math.max(1,Math.round(canvasH*sc));
+  const inner=document.createElement("canvas"); inner.width=canvasW; inner.height=canvasH;
+  const oldBg=bgTransparent;
+  if(kind==="jpg"||forceWhite) bgTransparent=true;
+  drawMainTo(inner.getContext("2d"),canvasW,canvasH);
+  bgTransparent=oldBg;
   const cv=document.createElement("canvas"); cv.width=outW; cv.height=outH;
-  const ctx=cv.getContext("2d");
-  ctx.scale(sc,sc);
-  if(kind==="jpg"){ ctx.fillStyle=bgTransparent?"#ffffff":bgColor; ctx.fillRect(0,0,canvasW,canvasH); }
-  const keepT=bgTransparent;
-  if(kind==="jpg"){ const old=bgTransparent; bgTransparent=true; drawMainTo(ctx,canvasW,canvasH); bgTransparent=old; }
-  else drawMainTo(ctx,canvasW,canvasH);
+  const x=cv.getContext("2d");
+  if(kind==="jpg"||forceWhite){ x.fillStyle=forceWhite?"#ffffff":(oldBg?"#ffffff":bgColor); x.fillRect(0,0,outW,outH); }
+  x.drawImage(inner,0,0,outW,outH);
+  return cv;
+}
+function exportImage(kind){
+  const targetW=parseInt(($("exportSize")&&$("exportSize").value)||"0",10)||0;
+  const cv=buildExportCanvas(kind,targetW,false);
   const a=document.createElement("a");
   const base=($("projectName").value||"diseno").trim().replace(/[^\w\-áéíóúñ]+/gi,"-");
   a.download=base+(targetW?("-"+targetW+"px"):"")+(kind==="png"?".png":".jpg");
   a.href=cv.toDataURL(kind==="png"?"image/png":"image/jpeg",0.92);
   a.click();
 }
+async function copyDesignImage(){
+  const targetW=parseInt(($("exportSize")&&$("exportSize").value)||"0",10)||0;
+  const cv=buildExportCanvas("png",targetW,false);
+  const blob=await canvasBlob(cv,"image/png");
+  try{
+    await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);
+    const hint=$("stHint"); const prev=hint.textContent;
+    hint.textContent="¡Imagen copiada! Pégala con Ctrl+V en WhatsApp, Word o correo.";
+    setTimeout(()=>{ hint.textContent=prev; },3500);
+  }catch(e){ alert("Tu navegador no permitió copiar la imagen. Usa «Exportar PNG» y adjunta el archivo."); }
+}
+function renderCover(tw,th,whiteBg){
+  const inner=document.createElement("canvas"); inner.width=canvasW; inner.height=canvasH;
+  const oldBg=bgTransparent;
+  if(whiteBg) bgTransparent=true;
+  drawMainTo(inner.getContext("2d"),canvasW,canvasH);
+  bgTransparent=oldBg;
+  const cv=document.createElement("canvas"); cv.width=tw; cv.height=th;
+  const x=cv.getContext("2d");
+  if(whiteBg){ x.fillStyle="#ffffff"; x.fillRect(0,0,tw,th); }
+  const sc=Math.max(tw/canvasW,th/canvasH);
+  const dw=canvasW*sc, dh=canvasH*sc;
+  x.drawImage(inner,(tw-dw)/2,(th-dh)/2,dw,dh);
+  return cv;
+}
+async function exportPack(){
+  const specs=[
+    {name:"kwikedit-instagram-post.png",w:1080,h:1080,white:false},
+    {name:"kwikedit-historia.png",w:1080,h:1920,white:false},
+    {name:"kwikedit-whatsapp-512.png",w:512,h:512,white:false},
+    {name:"kwikedit-marketplace-1200.png",w:1200,h:1200,white:true}
+  ];
+  const files=[];
+  for(const s of specs){
+    const blob=await canvasBlob(renderCover(s.w,s.h,s.white),"image/png");
+    files.push({name:s.name,blob});
+  }
+  downloadBlob(await makeZip(files),"kwikedit-pack-redes.zip");
+}
 $("btnExportPng").addEventListener("click",()=>exportImage("png"));
 $("btnExportJpg").addEventListener("click",()=>exportImage("jpg"));
+$("btnCopyImg").addEventListener("click",copyDesignImage);
+$("btnExportPack").addEventListener("click",exportPack);
 
 /* Proyecto .json */
 $("btnSaveProj").addEventListener("click",()=>{
@@ -1061,6 +1128,34 @@ const TEMPLATES={
     tplText("Título","Tu producto aquí",190,340,700,72,"#334155",true),
     tplText("Subtítulo","Foto del producto",240,475,600,38,"#94a3b8"),
     tplText("Precio","$ 000",290,720,500,92,"#16a34a",true)
+  ]},
+  tienda3d:{w:1080,h:1080,bg:"#0f172a",build:()=>[
+    tplText("Título","IMPRESIÓN 3D",90,240,820,92,"#38bdf8",true,"left"),
+    tplText("Subtítulo","Figuras personalizadas",95,385,800,54,"#ffffff",false,"left"),
+    tplShape("rect","Botón",90,540,440,90,"#f59e0b"),
+    tplText("Texto botón","PEDIR AHORA",90,566,440,40,"#111827",true),
+    tplShape("circle","Círculo",760,600,220,220,"#f59e0b")
+  ]},
+  restaurante:{w:1080,h:1080,bg:"#fff7ed",build:()=>[
+    tplText("Título","Menú del día",140,240,800,96,"#7c2d12",true),
+    tplText("Línea 1","Sopa + plato fuerte",240,430,600,48,"#7c2d12"),
+    tplText("Línea 2","Ensalada + jugo",240,520,600,48,"#7c2d12"),
+    tplShape("circle","Precio fondo",720,640,260,260,"#dc2626"),
+    tplText("Precio","$12.000",720,742,260,52,"#ffffff",true)
+  ]},
+  ropa:{w:1080,h:1080,bg:"#fdf2f8",build:()=>[
+    tplText("Título","NUEVA\nCOLECCIÓN",140,280,800,92,"#831843",true),
+    tplText("Subtítulo","Tallas S a XL · Envíos hoy",190,510,700,44,"#9d174d"),
+    tplShape("rect","Botón",340,700,400,84,"#ec4899"),
+    tplText("Texto botón","COMPRA AHORA",340,726,400,36,"#ffffff",true)
+  ]},
+  servicios:{w:1080,h:1080,bg:"#eff6ff",build:()=>[
+    tplText("Título","¿Qué necesitas?",140,240,800,88,"#1e3a8a",true),
+    tplText("Item 1","✓ Instalación",200,430,620,52,"#334155",false,"left"),
+    tplText("Item 2","✓ Mantenimiento",200,530,620,52,"#334155",false,"left"),
+    tplText("Item 3","✓ Garantía",200,630,620,52,"#334155",false,"left"),
+    tplShape("rect","Botón",290,800,500,90,"#2563eb"),
+    tplText("Texto botón","COTIZA GRATIS",290,826,500,40,"#ffffff",true)
   ]}
 };
 function applyTemplate(key){
@@ -1120,6 +1215,137 @@ function saveCurrentDesign(){
   if(!persistProjects(list.slice(0,24))){ alert("No quedó espacio en el navegador para guardar más diseños. Borra algunos diseños guardados e inténtalo de nuevo."); return; }
   renderProjectList();
 }
+function downloadBlob(blob,name){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download=name;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+const canvasBlob=(cv,type,q)=>new Promise(r=>cv.toBlob(r,type,q));
+let crcTable=null;
+function crc32(bytes){
+  if(!crcTable){ crcTable=new Uint8Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; crcTable[n]=c; } }
+  let crc=0xFFFFFFFF;
+  for(let i=0;i<bytes.length;i++) crc=crcTable[(crc^bytes[i])&255]^(crc>>>8);
+  return (crc^0xFFFFFFFF)>>>0;
+}
+async function makeZip(files){
+  const enc=new TextEncoder(); const parts=[]; const central=[]; let offset=0;
+  for(const f of files){
+    const nameBytes=enc.encode(f.name);
+    const data=new Uint8Array(await f.blob.arrayBuffer());
+    const crc=crc32(data);
+    const lh=new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true); lh.setUint16(4,20,true); lh.setUint16(6,0x0800,true);
+    lh.setUint16(8,0,true); lh.setUint16(10,0,true); lh.setUint16(12,0,true);
+    lh.setUint32(14,crc,true); lh.setUint32(18,data.length,true); lh.setUint32(22,data.length,true);
+    lh.setUint16(26,nameBytes.length,true); lh.setUint16(28,0,true);
+    const lhBytes=new Uint8Array(lh.buffer);
+    parts.push(lhBytes,nameBytes,data);
+    const ch=new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true); ch.setUint16(4,20,true); ch.setUint16(6,20,true); ch.setUint16(8,0x0800,true);
+    ch.setUint16(10,0,true); ch.setUint16(12,0,true); ch.setUint16(14,0,true);
+    ch.setUint32(16,crc,true); ch.setUint32(20,data.length,true); ch.setUint32(24,data.length,true);
+    ch.setUint16(28,nameBytes.length,true);
+    ch.setUint32(42,offset,true);
+    central.push(new Uint8Array(ch.buffer),nameBytes);
+    offset+=lhBytes.length+nameBytes.length+data.length;
+  }
+  const centralSize=central.reduce((a,b)=>a+b.length,0);
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true); end.setUint16(8,files.length,true); end.setUint16(10,files.length,true);
+  end.setUint32(12,centralSize,true); end.setUint32(16,offset,true);
+  parts.push(...central,new Uint8Array(end.buffer));
+  return new Blob(parts,{type:"application/zip"});
+}
+function enhanceImage(l){
+  if(!l||l.type!=="image") return;
+  const img=ensureImg(l);
+  if(!img||!img.complete||!img.naturalWidth){ alert("Espera a que cargue la imagen e inténtalo de nuevo."); return; }
+  const c=document.createElement("canvas"); c.width=l.imgW; c.height=l.imgH;
+  const x=c.getContext("2d",{willReadFrequently:true});
+  x.drawImage(img,0,0,l.imgW,l.imgH);
+  const id=x.getImageData(0,0,c.width,c.height); const d=id.data;
+  const hist=new Float64Array(256); let total=0;
+  for(let i=0;i<d.length;i+=4){ if(d[i+3]<250) continue; hist[Math.round(0.299*d[i]+0.587*d[i+1]+0.114*d[i+2])]++; total++; }
+  if(total<100) return;
+  let acc=0,lo=0,hi=255,foundLo=false; const loT=total*0.01, hiT=total*0.99;
+  for(let i=0;i<256;i++){ acc+=hist[i]; if(!foundLo&&acc>=loT){ lo=i; foundLo=true; } if(acc>=hiT){ hi=i; break; } }
+  if(hi-lo<24) hi=Math.min(255,lo+24);
+  const scale=255/(hi-lo);
+  for(let i=0;i<d.length;i+=4){
+    if(d[i+3]<250) continue;
+    const r=clamp((d[i]-lo)*scale,0,255), g=clamp((d[i+1]-lo)*scale,0,255), b=clamp((d[i+2]-lo)*scale,0,255);
+    const gray=0.299*r+0.587*g+0.114*b;
+    d[i]=clamp(gray+(r-gray)*1.14,0,255);
+    d[i+1]=clamp(gray+(g-gray)*1.14,0,255);
+    d[i+2]=clamp(gray+(b-gray)*1.14,0,255);
+  }
+  x.putImageData(id,0,0);
+  l.src=c.toDataURL("image/png");
+  ensureImg(l);
+  commitHistory(); renderAll();
+}
+async function processBatch(files){
+  const size=parseInt(($("batchSize")&&$("batchSize").value)||"1080",10)||1080;
+  const removeBg=$("batchRemoveBg").checked;
+  const hint=$("stHint"); const prev=hint.textContent;
+  const out=[]; let idx=0;
+  for(const file of files){
+    idx++;
+    hint.textContent="Procesando lote "+idx+"/"+files.length+"…";
+    try{
+      const img=await new Promise((res,rej)=>{
+        const im=new Image(); const url=URL.createObjectURL(file);
+        im.onload=()=>res(im); im.onerror=rej; im.src=url;
+        setTimeout(()=>URL.revokeObjectURL(url),8000);
+      });
+      const cv=document.createElement("canvas"); cv.width=size; cv.height=size;
+      const x=cv.getContext("2d",{willReadFrequently:true});
+      if(!removeBg){ x.fillStyle="#ffffff"; x.fillRect(0,0,size,size); }
+      const sc=Math.max(size/img.naturalWidth,size/img.naturalHeight);
+      const dw=img.naturalWidth*sc, dh=img.naturalHeight*sc;
+      x.drawImage(img,(size-dw)/2,(size-dh)/2,dw,dh);
+      if(removeBg) floodRemove(x,size,size);
+      const blob=await canvasBlob(cv,"image/png");
+      const base=(file.name.replace(/\.[^.]+$/,"").replace(/[^\w\-áéíóúñ]+/gi,"-")||("foto-"+idx));
+      out.push({name:base+"-kwikedit.png",blob});
+    }catch(e){}
+    await new Promise(r=>setTimeout(r,10));
+  }
+  hint.textContent=prev;
+  if(!out.length){ alert("No se pudo procesar ninguna imagen del lote."); return; }
+  downloadBlob(await makeZip(out),"kwikedit-productos.zip");
+}
+function encLink(s){
+  const bytes=new TextEncoder().encode(s); let bin="";
+  for(let i=0;i<bytes.length;i+=8192) bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));
+  return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function decLink(s){
+  s=s.replace(/-/g,"+").replace(/_/g,"/");
+  while(s.length%4) s+="=";
+  const bin=atob(s);
+  const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+function drawPixelate(ctx,l){
+  const Wpx=ctx.canvas.width, Hpx=ctx.canvas.height;
+  const x0=clamp(Math.round(l.x),0,Wpx), y0=clamp(Math.round(l.y),0,Hpx);
+  const wpx=clamp(Math.round(l.w),1,Math.max(1,Wpx-x0)), hpx=clamp(Math.round(l.h),1,Math.max(1,Hpx-y0));
+  if(wpx<2||hpx<2) return;
+  const cell=Math.max(4,Math.round(l.pixelSize||14));
+  const tmp=document.createElement("canvas"); tmp.width=wpx; tmp.height=hpx;
+  tmp.getContext("2d").drawImage(ctx.canvas,x0,y0,wpx,hpx,0,0,wpx,hpx);
+  const sw=Math.max(1,Math.ceil(wpx/cell)), sh=Math.max(1,Math.ceil(hpx/cell));
+  const small=document.createElement("canvas"); small.width=sw; small.height=sh;
+  const sx=small.getContext("2d"); sx.imageSmoothingEnabled=true; sx.drawImage(tmp,0,0,sw,sh);
+  ctx.save();
+  ctx.globalAlpha=clamp(l.opacity==null?1:l.opacity,0,1);
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(small,x0,y0,wpx,hpx);
+  ctx.restore();
+}
 function starterProject(){
   canvasW=1080; canvasH=1080; bgColor="#ffffff"; bgTransparent=false;
   layers=[
@@ -1136,9 +1362,18 @@ function init(){
   try{ showRulers=localStorage.getItem("kwikeditReglas")==="1"; }catch(e){}
   let restored=false;
   try{
-    const saved=localStorage.getItem("editorImagenesV1");
-    if(saved){ const o=JSON.parse(saved); if(o && Array.isArray(o.layers)){ restoreFrom(saved); restored=true; } }
+    if(location.hash.startsWith("#d=")){
+      const json=decLink(location.hash.slice(3));
+      const o=JSON.parse(json);
+      if(o && Array.isArray(o.layers)){ restoreFrom(json); restored=true; }
+    }
   }catch(e){}
+  if(!restored){
+    try{
+      const saved=localStorage.getItem("editorImagenesV1");
+      if(saved){ const o=JSON.parse(saved); if(o && Array.isArray(o.layers)){ restoreFrom(saved); restored=true; } }
+    }catch(e){}
+  }
   if(!restored){ starterProject(); sizeCanvases(); syncCanvasInputs(); }
   layers.forEach(l=>{ if(l.type==="image") ensureImg(l); if(l.type==="text") refreshText(l); });
   sizeCanvases();
@@ -1178,6 +1413,7 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
   <button id="btnOpenProj" className="tt-below" data-tooltip="Abrir un diseño guardado (.json)">Abrir</button>
   <button id="btnSaveProj" className="tt-below" data-tooltip="Guardar tu diseño como archivo (.json)">Guardar</button>
   <button id="btnInstall" className="tt-below" data-tooltip="Instalar Kwikedit en este equipo" style={{display:"none"}}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{verticalAlign:"-2px",marginRight:"5px"}}><path d="M12 3v11m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Instalar app</button>
+  <button id="btnCopyImg" className="tt-below" data-tooltip="Copiar la imagen (PNG) — pégala en WhatsApp, Word o correo con Ctrl+V">Copiar</button>
   <button id="btnExportPng" className="tt-below" data-tooltip="Descargar en PNG (conserva el fondo transparente)" style={{background:"var(--accent)",borderColor:"var(--accent)",color:"#fff"}}>Exportar PNG</button>
   <button id="btnExportJpg" className="tt-below" data-tooltip="Descargar en JPG">JPG</button>
 </header>
@@ -1226,6 +1462,7 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
     <button className="toolBtn tt-right" data-shape="line" data-tooltip="Agregar una línea" aria-label="Agregar línea"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 12h16"/></svg>Línea</button>
     <button className="toolBtn tt-right" data-shape="star" data-tooltip="Agregar una estrella" aria-label="Agregar estrella"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6L3.2 9.4l6.1-.8z"/></svg>Estrella</button>
     <button className="toolBtn tt-right" data-shape="arrow" data-tooltip="Agregar una flecha" aria-label="Agregar flecha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M3 12h11M11 5l7 7-7 7"/></svg>Flecha</button>
+    <button className="toolBtn tt-right" data-shape="pixelate" data-tooltip="Agregar censura (pixela lo que quede debajo)" aria-label="Agregar censura"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg>Censurar</button>
   </aside>
 
   {/* Lienzo */}
@@ -1258,7 +1495,7 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
       <button id="selDel" className="danger">Eliminar</button>
     </div>
     <div id="statusbar">
-      <span id="stSize"></span><span id="stSel"></span><span id="stHint">Arrastra para mover · Esquinas: tamaño · Círculo arriba: girar · Sin selección: esquinas naranjas = tamaño del lienzo</span>
+      <span id="stSize"></span><span id="stSel"></span><span id="stHint">Arrastra para mover · Esquinas: tamaño · Círculo arriba: girar · Sin selección: esquinas naranjas = tamaño del lienzo</span><span className="privacyBadge" data-tooltip="Tus diseños e imágenes se guardan solo en este navegador. Nada se sube a ningún servidor."><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>100% local · sin cuenta</span>
     </div>
   </main>
 
@@ -1295,6 +1532,7 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
           <option value="512">512 px (ligero)</option>
         </select>
       </div>
+      <button id="btnExportPack" className="tt-below" data-tooltip="ZIP con tu imagen en tamaños para Instagram, historia, WhatsApp y Marketplace" style={{width:"100%",marginTop:"10px"}}>Descargar pack para redes (ZIP)</button>
     </section>
 
     <section className="section">
@@ -1305,13 +1543,36 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
         <button data-tpl="youtube">Portada de video</button>
         <button data-tpl="product">Foto de producto</button>
       </div>
+      <div className="row2" style={{marginTop:"8px"}}>
+        <button data-tpl="tienda3d">Tienda 3D</button>
+        <button data-tpl="restaurante">Restaurante</button>
+        <button data-tpl="ropa">Ropa</button>
+        <button data-tpl="servicios">Servicios</button>
+      </div>
       <p className="hint" style={{marginTop:"8px"}}>Empiezas con un diseño listo y cambias textos y colores. Reemplaza el diseño actual (puedes deshacer con Ctrl+Z).</p>
     </section>
 
     <section className="section">
       <h3>Mis diseños</h3>
       <button id="saveDesignBtn" style={{width:"100%"}}>Guardar diseño actual</button>
+      <button id="shareDesignBtn" style={{width:"100%",marginTop:"8px"}}>Compartir por link</button>
       <div id="projectList" style={{marginTop:"10px",display:"flex",flexDirection:"column",gap:"8px"}}></div>
+    </section>
+
+    <section className="section">
+      <h3>Fotos de producto (lote)</h3>
+      <div className="row2">
+        <div className="field" style={{margin:"0"}}><label>Tamaño</label>
+          <select id="batchSize" style={{width:"100%"}}>
+            <option value="1080">1080 px cuadrado</option>
+            <option value="512">512 px (WhatsApp)</option>
+          </select>
+        </div>
+        <div className="field" style={{margin:"0"}}><label>&nbsp;</label><label className="chkRow"><input type="checkbox" id="batchRemoveBg" /> Quitar fondo</label></div>
+      </div>
+      <button id="batchBtn" style={{width:"100%",marginTop:"10px"}}>Procesar lote de fotos (ZIP)</button>
+      <p className="hint" style={{marginTop:"8px"}}>Sube varias fotos: todas salen cuadradas, centradas y con el mismo tamaño.</p>
+      <input type="file" id="batchInput" accept="image/*" multiple hidden />
     </section>
 
     <section className="section" id="propsSection">

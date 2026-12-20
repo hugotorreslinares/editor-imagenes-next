@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kwikedit — Editor de imágenes</title>
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+
+<header>
+  <div class="logo">Editor <span>de</span> Imágenes</div>
+  <div class="sep"></div>
+  <input id="projectName" value="Mi diseño" title="Nombre del proyecto">
+  <button id="btnUndo" title="Deshacer (Ctrl+Z)">↶</button>
+  <button id="btnRedo" title="Rehacer (Ctrl+Y)">↷</button>
+  <div class="sep"></div>
+  <div class="zoomHud">
+    <button id="zoomOut" title="Alejar">−</button>
+    <b id="zoomLabel">100%</b>
+    <button id="zoomIn" title="Acercar">+</button>
+    <button id="zoomFit" title="Ajustar a la pantalla">Ajustar</button>
+  </div>
+  <label class="chkRow" style="margin:0" title="Mover de a 10 px"><input type="checkbox" id="snapChk"> Ajustar</label>
+  <div class="spacer"></div>
+  <button id="btnNew" title="Nuevo lienzo vacío">Nuevo</button>
+  <button id="btnHelp" title="Atajos de teclado ayuda">?</button>
+  <button id="btnOpenProj" title="Abrir proyecto guardado (.json)">Abrir</button>
+  <button id="btnSaveProj" title="Guardar proyecto (.json)">Guardar</button>
+  <button id="btnExportPng" style="background:var(--accent);border-color:var(--accent);color:#fff" title="Descargar PNG">Exportar PNG</button>
+  <button id="btnExportJpg" title="Descargar JPG">JPG</button>
+</header>
+
+<div id="app">
+  <!-- Herramientas -->
+  <aside id="tools">
+    <button class="toolBtn active" id="toolSelect" title="Seleccionar y mover (V)">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l14 7-6.5 1.5L15 19l-2.5 1-2.3-6.8L6 17z"/></svg>Select
+    </button>
+    <button class="toolBtn" id="toolUpload" title="Subir imagen. También puedes arrastrar archivos al lienzo o pegar con Ctrl+V">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Imagen
+    </button>
+    <button class="toolBtn" id="toolCrop" title="Cortar la imagen seleccionada">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2"/></svg>Cortar
+    </button>
+    <div class="toolsSep"></div>
+    <button class="toolBtn" id="toolText" title="Agregar texto (T)">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h16v3h-6v12h3v3H7v-3h3V7H4z"/></svg>Texto
+    </button>
+    <div class="toolsLabel">Formas</div>
+    <button class="toolBtn" data-shape="rect" title="Rectángulo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>Rect.</button>
+    <button class="toolBtn" data-shape="circle" title="Círculo / elipse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>Círculo</button>
+    <button class="toolBtn" data-shape="triangle" title="Triángulo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4L21 20H3z"/></svg>Triáng.</button>
+    <button class="toolBtn" data-shape="line" title="Línea"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h16"/></svg>Línea</button>
+    <button class="toolBtn" data-shape="star" title="Estrella"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6L3.2 9.4l6.1-.8z"/></svg>Estrella</button>
+  </aside>
+
+  <!-- Lienzo -->
+  <main>
+    <div id="workspace">
+      <div id="canvasWrap">
+        <canvas id="main"></canvas>
+        <canvas id="overlay"></canvas>
+        <div id="emptyHint"><div><b>Lienzo vacío</b><br>Sube una imagen con el botón <b>Imagen</b>,<br>arrastra un archivo aquí o pega con <b>Ctrl+V</b>.<br>Agrega texto o formas desde el panel izquierdo.</div></div>
+      </div>
+      <div id="cropBar">
+        <span>✂ Recorte: arrastra esquinas y bordes</span>
+        <button id="cropCancel">Cancelar</button>
+        <button id="cropApply" style="background:var(--accent);border-color:var(--accent);color:#fff">Aplicar corte</button>
+      </div>
+    </div>
+    <div id="statusbar">
+      <span id="stSize"></span><span id="stSel"></span><span id="stHint">Arrastrar: mover · Esquinas: redimensionar · Círculo superior: girar · Supr: eliminar</span>
+    </div>
+  </main>
+
+  <!-- Panel derecho -->
+  <aside id="side">
+    <section class="section">
+      <h3>Lienzo</h3>
+      <div class="field"><label>Tamaño predefinido</label>
+        <select id="canvasPreset" style="width:100%">
+          <option value="1080x1080">Cuadrado 1080 × 1080</option>
+          <option value="1920x1080">Horizontal 1920 × 1080</option>
+          <option value="1080x1920">Vertical 1080 × 1920</option>
+          <option value="1080x1350">Retrato 1080 × 1350</option>
+          <option value="800x800">Pequeño 800 × 800</option>
+          <option value="custom">Personalizado…</option>
+        </select>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Ancho (px)</label><input type="number" id="canvasW" value="1080" min="50" max="4000" style="width:100%"></div>
+        <div class="field"><label>Alto (px)</label><input type="number" id="canvasH" value="1080" min="50" max="4000" style="width:100%"></div>
+      </div>
+      <button id="applyCanvasSize" style="width:100%">Aplicar tamaño</button>
+      <div class="row2" style="margin-top:10px">
+        <div class="field" style="margin:0"><label>Color de fondo</label><input type="color" id="bgColor" value="#ffffff" style="width:100%"></div>
+        <div class="field" style="margin:0"><label>&nbsp;</label><label class="chkRow"><input type="checkbox" id="bgTransparent"> Fondo transparente</label></div>
+      </div>
+    </section>
+
+    <section class="section" id="propsSection">
+      <h3>Propiedades</h3>
+      <div id="props"><p class="hint">Selecciona una capa del lienzo o de la lista de capas para editarla: posición, tamaño, rotación, texto, colores y recorte.</p></div>
+    </section>
+
+    <section class="section">
+      <h3>Capas</h3>
+      <div id="layerList"></div>
+      <p class="hint" style="margin-top:8px">Arriba = capa superior. Arrastra para reordenar; usa el ojo para ocultar y el candado para bloquear.</p>
+    </section>
+  </aside>
+</div>
+
+<input type="file" id="fileInput" accept="image/*" multiple hidden>
+<input type="file" id="replaceInput" accept="image/*" hidden>
+<input type="file" id="projectInput" accept=".json,application/json" hidden>
+
+<dialog id="helpDlg">
+  <h2>Atajos de teclado</h2>
+  <table>
+    <tr><td>Ctrl+Z / Ctrl+Y</td><td>Deshacer / rehacer</td></tr>
+    <tr><td>Supr / Backspace</td><td>Eliminar capa seleccionada</td></tr>
+    <tr><td>Ctrl+D</td><td>Duplicar capa</td></tr>
+    <tr><td>Flechas</td><td>Mover 1 px (Mayús: 10 px)</td></tr>
+    <tr><td>V / T</td><td>Herramienta seleccionar / texto</td></tr>
+    <tr><td>Ctrl+V</td><td>Pegar imagen desde el portapapeles</td></tr>
+    <tr><td>Ctrl+rueda</td><td>Zoom del lienzo</td></tr>
+    <tr><td>Esc</td><td>Salir del recorte / deseleccionar</td></tr>
+  </table>
+  <button id="helpClose">Cerrar</button>
+</dialog>
+
+<script src="editor.js"></script>
+</body>
+</html>

@@ -121,6 +121,7 @@
   .qsBtn{ display:flex; align-items:center; gap:10px; width:100%; padding:11px 12px; margin-bottom:8px; text-align:left; font-weight:600; }
   .qsBtn svg{ width:20px; height:20px; flex:none; }
   .qsBtn .qsT{ font-size:20px; font-weight:800; width:20px; text-align:center; flex:none; }
+  .privacyBadge{ margin-left:auto; display:inline-flex; align-items:center; gap:5px; color:var(--accent); border:1px solid var(--line); border-radius:999px; padding:2px 9px; font-size:11px; white-space:nowrap; }
   /* ===== Reglas ===== */
   #stageWrap{ display:grid; grid-template-columns:24px auto; grid-template-rows:24px auto; flex:none; }
   #rulerCorner{ grid-area:1/1; width:24px; height:24px; background:var(--panel); display:block; }
