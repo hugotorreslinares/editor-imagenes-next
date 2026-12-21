@@ -156,7 +156,9 @@ function drawWarped(ctx,l){
       [x1,0,x1,th,x0,th, topR,botR,botL]
     ];
     for(const tr of tris){
-      const m=triAffine(tr[0],tr[1],tr[2],tr[3],tr[4],tr[5], tr[6].x,tr[6].y,tr[7].x,tr[7].y,tr[8].x,tr[8].y);
+      const cent={x:(tr[6].x+tr[7].x+tr[8].x)/3, y:(tr[6].y+tr[7].y+tr[8].y)/3};
+      const exp=tr.slice(6).map(pp=>{ const dx=pp.x-cent.x, dy=pp.y-cent.y; const len=Math.hypot(dx,dy)||1; return {x:pp.x+dx/len*1.5, y:pp.y+dy/len*1.5}; });
+      const m=triAffine(tr[0],tr[1],tr[2],tr[3],tr[4],tr[5], exp[0].x,exp[0].y,exp[1].x,exp[1].y,exp[2].x,exp[2].y);
       if(!m) continue;
       const a=base.a*m[0]+base.c*m[1], b=base.b*m[0]+base.d*m[1];
       const c2=base.a*m[2]+base.c*m[3], d2=base.b*m[2]+base.d*m[3];
