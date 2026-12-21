@@ -126,6 +126,12 @@
   .qsBtn svg{ width:20px; height:20px; flex:none; }
   .qsBtn .qsT{ font-size:20px; font-weight:800; width:20px; text-align:center; flex:none; }
   .privacyBadge{ margin-left:auto; display:inline-flex; align-items:center; gap:5px; color:var(--accent); border:1px solid var(--line); border-radius:999px; padding:2px 9px; font-size:11px; white-space:nowrap; }
+  /* ===== Sidebar completo colapsable ===== */
+  #app.no-side{ grid-template-columns:68px 1fr 0; }
+  #app.no-side #side{ display:none; }
+  @media (max-width:860px){
+    #app.no-side{ grid-template-columns:60px 1fr; grid-template-rows:minmax(0,1fr) 0; }
+  }
   /* ===== Secciones colapsables ===== */
   .secHead{ width:100%; display:flex; justify-content:space-between; align-items:center; background:none; border:none; padding:0; margin-bottom:10px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); cursor:pointer; }
   .secHead:hover{ background:none; color:var(--text); }

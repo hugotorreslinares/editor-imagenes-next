@@ -1255,6 +1255,11 @@ $("shareDesignBtn").addEventListener("click",async()=>{
 $("batchBtn").addEventListener("click",()=>$("batchInput").click());
 $("batchInput").addEventListener("change",e=>{ const fs=[...e.target.files]; e.target.value=""; if(fs.length) processBatch(fs); });
 $("rulersChk").addEventListener("change",e=>{ showRulers=e.target.checked; try{ localStorage.setItem("kwikeditReglas",showRulers?"1":"0"); }catch(err){} applyRulers(); });
+$("sideToggle").addEventListener("click",()=>{
+  const hidden=$("app").classList.toggle("no-side");
+  try{ localStorage.setItem("kwikeditPanelOculto",hidden?"1":"0"); }catch(e){}
+  applyDisplay();
+});
 document.querySelectorAll("[data-sec-toggle]").forEach(btn=>{
   btn.addEventListener("click",()=>{
     const sec=btn.closest(".section");
@@ -1855,6 +1860,7 @@ function init(){
   renderProjectList();
   applyRulers();
   restaurarSecciones();
+  try{ if(localStorage.getItem("kwikeditPanelOculto")==="1") $("app").classList.add("no-side"); }catch(e){}
 }
 window.addEventListener("resize",()=>{ if(fitMode) applyDisplay(); });
 if(typeof ResizeObserver!=="undefined"){ const roFit=new ResizeObserver(()=>{ if(fitMode) applyDisplay(); }); roFit.observe($("workspace")); }
@@ -1880,6 +1886,7 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
     <button id="compareBtn" className="tt-below" data-tooltip="Antes/Después: la mitad izquierda queda congelada al activar; arrastra la línea para comparar">Antes/Después</button>
   </div>
   <label className="chkRow tt-below" style={{margin:"0"}} data-tooltip="Mueve los elementos de a 10 px en 10 px (más fácil alinear)"><input type="checkbox" id="snapChk" /> Pasos de 10px</label>
+  <button id="sideToggle" className="tt-below" data-tooltip="Ocultar/mostrar el panel lateral (más espacio para el lienzo)" aria-label="Mostrar u ocultar panel lateral">Panel</button>
   <div className="spacer"></div>
   <button id="btnNew" className="tt-below" data-tooltip="Empezar un lienzo vacío (borra el actual)">Nuevo</button>
   <button id="btnHelp" className="tt-below" data-tooltip="Ayuda y atajos de teclado" aria-label="Ayuda">?</button>

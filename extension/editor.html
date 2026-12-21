@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Lato:wght@400;700&family=Montserrat:wght@400;700&family=Open+Sans:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Poppins:wght@400;700&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
 <title>Kwikedit — Editor de imágenes</title>
 <link rel="stylesheet" href="editor.css">
 </head>
@@ -20,6 +23,7 @@
     <b id="zoomLabel">100%</b>
     <button id="zoomIn" title="Acercar">+</button>
     <button id="zoomFit" title="Ajustar a la pantalla">Ajustar</button>
+  <button id="compareBtn" title="Antes/Después: la mitad izquierda queda congelada al activar; arrastra la línea para comparar">Antes/Después</button>
   </div>
   <label class="chkRow" style="margin:0" title="Mover de a 10 px"><input type="checkbox" id="snapChk"> Ajustar</label>
   <div class="spacer"></div>
@@ -45,6 +49,9 @@
     </button>
     <button class="toolBtn" id="toolEraser" title="Goma: borra partes de la imagen y deja fondo transparente (tecla E)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16.5 3.5l4 4L10 18H4l-1.5-4.5z"/><path d="M13 21h8"/></svg>Goma
+    </button>
+    <button class="toolBtn" id="toolClone" title="Clonar: pinta copiando otra parte de la foto (tapa objetos) (tecla C)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>Clonar
     </button>
     <div class="toolsSep"></div>
     <button class="toolBtn" id="toolText" title="Agregar texto (T)">
@@ -77,6 +84,13 @@
         <input type="range" id="brushSize" min="8" max="180" step="2" value="48">
         <b id="brushSizeVal">48 px</b>
         <button id="eraserDone" style="background:var(--accent);border-color:var(--accent);color:#fff">Listo</button>
+      </div>
+      <div id="cloneBar">
+        <span>Clonar: clic fija el origen · arrastra para pintar</span>
+        <label>Tamaño</label>
+        <input type="range" id="cloneBrushSize" min="8" max="180" step="2" value="48">
+        <b id="cloneBrushSizeVal">48 px</b>
+        <button id="cloneDone" style="background:var(--accent);border-color:var(--accent);color:#fff">Listo</button>
       </div>
     </div>
     <div id="statusbar">
