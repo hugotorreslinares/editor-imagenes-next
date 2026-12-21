@@ -10,6 +10,7 @@ let bgColor = "#ffffff", bgTransparent = false;
 let layers = [];            // orden: primera = fondo, última = encima de todas
 let selectedId = null;
 let viewScale = 1, zoomVal = 1, fitMode = true;
+let eraserActive = false, brushDiaPx = 48, hoverPos = null;
 let crop = null;            // {id, base:{sx,sy,sw,sh}, rect:{sx,sy,sw,sh}}
 const imgCache = new Map(); // src -> HTMLImageElement
 
@@ -79,9 +80,10 @@ function drawLayer(ctx,l){
   ctx.globalAlpha = clamp(l.opacity==null?1:l.opacity,0,1);
   if(l.type==="image"){
     const img = ensureImg(l);
-    if(img && img.complete && img.naturalWidth){
+    const drawSrc=(l._eraseCanvas && l._eraseCanvas.width===l.imgW)?l._eraseCanvas:img;
+    if(drawSrc && (drawSrc===l._eraseCanvas || (drawSrc.complete && drawSrc.naturalWidth))){
       const s=l.srcR||{sx:0,sy:0,sw:l.imgW,sh:l.imgH};
-      try{ ctx.drawImage(img,s.sx,s.sy,s.sw,s.sh,-l.w/2,-l.h/2,l.w,l.h); }catch(e){}
+      try{ ctx.drawImage(drawSrc,s.sx,s.sy,s.sw,s.sh,-l.w/2,-l.h/2,l.w,l.h); }catch(e){}
     } else { ctx.fillStyle="#333"; ctx.fillRect(-l.w/2,-l.h/2,l.w,l.h); }
   } else if(l.type==="text"){
     ctx.font = fontStr(l); ctx.fillStyle = l.color||"#000";
@@ -158,6 +160,12 @@ function drawOverlay(){
     });
   }
   ovCtx.restore();
+  if(eraserActive && hoverPos){
+    const br=(brushDiaPx/2)/viewScale;
+    ovCtx.save(); ovCtx.strokeStyle="#f2a33c"; ovCtx.lineWidth=1.5/viewScale;
+    ovCtx.beginPath(); ovCtx.arc(hoverPos.x,hoverPos.y,br,0,Math.PI*2); ovCtx.stroke();
+    ovCtx.restore();
+  }
 }
 function drawCropOverlay(){
   const l = layers.find(x=>x.id===crop.id); if(!l) return;
@@ -184,7 +192,7 @@ function drawCropOverlay(){
 }
 
 /* ============ Historial (deshacer/rehacer) ============ */
-function serialize(){ return JSON.stringify({canvasW,canvasH,bgColor,bgTransparent,layers,projectName:$("projectName").value}); }
+function serialize(){ const clean=layers.map(l=>{ const copy=Object.assign({},l); delete copy._eraseCanvas; delete copy._eraseDirty; return copy; }); return JSON.stringify({canvasW,canvasH,bgColor,bgTransparent,layers:clean,projectName:$("projectName").value}); }
 let history=[], hIndex=-1, saveTimer=null;
 function commitHistory(){
   const s=serialize();
@@ -378,7 +386,8 @@ function bindProps(l){
 }
 function toolButtonsState(){
   $("toolCrop").classList.toggle("active", !!crop);
-  $("toolSelect").classList.toggle("active", !crop);
+  $("toolSelect").classList.toggle("active", !crop && !eraserActive);
+  $("toolEraser").classList.toggle("active", eraserActive);
 }
 
 /* ============ Operaciones de capas ============ */
@@ -448,6 +457,7 @@ function readImageFile(file, replaceId){
 
 /* ============ Recorte (crop) ============ */
 function startCrop(l){
+  if(eraserActive) endEraser();
   if(!l||l.type!=="image") return;
   crop={ id:l.id, base:clone(l.srcR||{sx:0,sy:0,sw:l.imgW,sh:l.imgH}), rect:clone(l.srcR||{sx:0,sy:0,sw:l.imgW,sh:l.imgH}) };
   $("cropBar").style.display="flex";
@@ -500,6 +510,19 @@ ovCv.addEventListener("pointerdown",e=>{
     if(h){ drag={mode:"crop", handle:h, start:p, origRect:clone(crop.rect), layer:l, base:clone(crop.base)}; }
     return;
   }
+  if(eraserActive){
+    const l=sel();
+    if(l && l.type==="image" && !l.locked){
+      if(!l._eraseCanvas){ const img=ensureImg(l); if(img&&img.complete&&img.naturalWidth){ const c=document.createElement("canvas"); c.width=l.imgW; c.height=l.imgH; c.getContext("2d").drawImage(img,0,0,l.imgW,l.imgH); l._eraseCanvas=c; l._eraseDirty=false; } }
+      if(l._eraseCanvas){
+        const s=l.srcR||{sx:0,sy:0,sw:l.imgW,sh:l.imgH};
+        drag={mode:"erase",id:l.id,eraseRadiusSrc:Math.max(1,((brushDiaPx/2)/viewScale)*(s.sw/l.w)),eraseCtx:l._eraseCanvas.getContext("2d"),lastSrc:displayToSource(l,p)};
+        eraseAt(l,drag.lastSrc);
+        drawCanvas();
+      }
+    }
+    return;
+  }
   // --- Selección / arrastre normal ---
   const cur=sel();
   if(cur && cur.visible){
@@ -526,7 +549,22 @@ ovCv.addEventListener("pointerdown",e=>{
 });
 ovCv.addEventListener("pointermove",e=>{
   const p=ptrPos(e);
-  if(!drag){ ovCv.style.cursor = crop? "crosshair" : "grab"; return; }
+  hoverPos=p;
+  if(!drag){
+    if(eraserActive) ovCv.style.cursor="none";
+    else ovCv.style.cursor = crop? "crosshair" : "grab";
+    return;
+  }
+  if(drag.mode==="erase"){
+    const l=layers.find(x=>x.id===drag.id);
+    if(l && l._eraseCanvas){
+      const cur=displayToSource(l,p);
+      eraseSegment(l,drag.lastSrc,cur);
+      drag.lastSrc=cur;
+      drawCanvas(); updateStatus();
+    }
+    return;
+  }
   const l=layers.find(x=>x.id===drag.id)|| (crop&&drag.mode==="crop"? drag.layer:null);
   if(drag.mode==="crop" && l){
     const b=drag.base, o=drag.origRect, r=clone(o);
@@ -591,11 +629,13 @@ ovCv.addEventListener("pointermove",e=>{
   }
   drawCanvas(); updateStatus();
 });
+ovCv.addEventListener("pointerleave",()=>{ hoverPos=null; drawOverlay(); });
 ovCv.addEventListener("pointerup",()=>{
   if(!drag) return;
-  const wasCrop=drag.mode==="crop";
+  const mode=drag.mode; const wasCrop=mode==="crop";
   drag=null;
   if(wasCrop) return; // el recorte se confirma con Aplicar/Enter
+  if(mode==="erase"){ drawCanvas(); return; }
   const l=sel(); if(l&&l.type==="text") refreshText(l);
   commitHistory(); renderAll();
 });
@@ -621,10 +661,13 @@ ws.addEventListener("drop",e=>{
 });
 
 /* ============ Eventos generales ============ */
-$("toolSelect").addEventListener("click",()=>{ if(crop) cancelCrop(); });
+$("toolSelect").addEventListener("click",()=>{ if(crop) cancelCrop(); if(eraserActive) endEraser(); });
 $("toolUpload").addEventListener("click",()=>$("fileInput").click());
 $("fileInput").addEventListener("change",e=>{ [...e.target.files].forEach(f=>readImageFile(f)); e.target.value=""; });
 $("toolCrop").addEventListener("click",()=>{ const l=sel(); if(!l||l.type!=="image"){ alert("Selecciona primero una capa de imagen para cortarla."); return; } crop?applyCrop():startCrop(l); });
+$("toolEraser").addEventListener("click",()=>{ if(eraserActive) endEraser(); else activateEraser(); });
+$("eraserDone").addEventListener("click",endEraser);
+$("brushSize").addEventListener("input",e=>{ brushDiaPx=parseInt(e.target.value,10)||48; $("brushSizeVal").textContent=brushDiaPx+" px"; drawOverlay(); });
 $("toolText").addEventListener("click",addTextLayer);
 document.querySelectorAll("[data-shape]").forEach(b=>b.addEventListener("click",()=>addShapeLayer(b.dataset.shape)));
 $("cropApply").addEventListener("click",applyCrop);
@@ -709,7 +752,9 @@ document.addEventListener("keydown",e=>{
     if(e.key==="Escape") cancelCrop();
     return;
   }
-  if(e.key==="Escape"){ selectedId=null; renderAll(); return; }
+  if((e.key==="e"||e.key==="E") && !e.ctrlKey && !e.metaKey && !e.altKey){ if(eraserActive) endEraser(); else activateEraser(); return; }
+  if((e.key==="v"||e.key==="V") && !e.ctrlKey && !e.metaKey && !e.altKey){ if(crop) cancelCrop(); if(eraserActive) endEraser(); return; }
+  if(e.key==="Escape"){ if(eraserActive){ endEraser(); return; } selectedId=null; renderAll(); return; }
   const l=sel(); if(!l) return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="d"){ e.preventDefault(); duplicateLayer(l.id); return; }
   if(e.key==="Delete"||e.key==="Backspace"){ e.preventDefault(); deleteLayer(l.id); return; }
@@ -724,6 +769,60 @@ document.addEventListener("keyup",e=>{
 });
 
 /* ============ Inicio ============ */
+function displayToSource(l,p){
+  const q=toLocal(l,p);
+  const s=l.srcR||{sx:0,sy:0,sw:l.imgW,sh:l.imgH};
+  return {x:s.sx+q.x/l.w*s.sw, y:s.sy+q.y/l.h*s.sh};
+}
+function eraseAt(l,pt){
+  const x=drag && drag.eraseCtx; if(!x) return;
+  x.save(); x.globalCompositeOperation="destination-out"; x.fillStyle="#000";
+  x.beginPath(); x.arc(pt.x,pt.y,drag.eraseRadiusSrc||4,0,Math.PI*2); x.fill();
+  x.restore(); l._eraseDirty=true;
+}
+function eraseSegment(l,a,b){
+  const dist=Math.hypot(b.x-a.x,b.y-a.y);
+  const step=Math.max(1,(drag.eraseRadiusSrc||4)/3);
+  const n=Math.max(1,Math.ceil(dist/step));
+  for(let i=0;i<=n;i++) eraseAt(l,{x:a.x+(b.x-a.x)*i/n,y:a.y+(b.y-a.y)*i/n});
+}
+function activateEraser(){
+  if(crop) return;
+  let l=sel();
+  if(!l || l.type!=="image"){
+    const top=[...layers].reverse().find(x=>x.type==="image" && x.visible && !x.locked);
+    if(top){ l=top; selectedId=top.id; }
+  }
+  if(!l || l.type!=="image"){ alert("Sube una imagen primero y selecciónala. Luego activa la goma para borrar partes y dejar fondo transparente."); return; }
+  if(l.locked){ alert("Esa capa está bloqueada. Desbloquéala con el candado en la lista de capas."); return; }
+  const img=ensureImg(l);
+  if(!img || !img.complete || !img.naturalWidth){ alert("Espera a que cargue la imagen e inténtalo de nuevo."); return; }
+  if(!l._eraseCanvas){
+    const c=document.createElement("canvas"); c.width=l.imgW; c.height=l.imgH;
+    c.getContext("2d").drawImage(img,0,0,l.imgW,l.imgH);
+    l._eraseCanvas=c; l._eraseDirty=false;
+  }
+  eraserActive=true;
+  $("eraserBar").style.display="flex";
+  $("brushSizeVal").textContent=brushDiaPx+" px";
+  toolButtonsState(); renderAll();
+  $("stHint").textContent="Goma activada: dibuja sobre la imagen para borrar y dejar transparente. «Listo» o tecla V para terminar.";
+}
+function endEraser(){
+  if(!eraserActive) return;
+  eraserActive=false;
+  const bar=$("eraserBar"); if(bar) bar.style.display="none";
+  let changed=false;
+  layers.forEach(l=>{
+    if(l._eraseCanvas && l._eraseDirty){ l.src=l._eraseCanvas.toDataURL("image/png"); ensureImg(l); changed=true; }
+    delete l._eraseCanvas; delete l._eraseDirty;
+  });
+  ovCv.style.cursor="grab";
+  toolButtonsState();
+  if(changed) commitHistory();
+  renderAll();
+  $("stHint").textContent="Arrastrar: mover · Esquinas: redimensionar · Círculo superior: girar · Supr: eliminar";
+}
 function starterProject(){
   canvasW=1080; canvasH=1080; bgColor="#ffffff"; bgTransparent=false;
   layers=[

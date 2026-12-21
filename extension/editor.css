@@ -49,6 +49,8 @@
   #emptyHint{ position:absolute; inset:0; display:none; align-items:center; justify-content:center; text-align:center; color:#aeb6c4; pointer-events:none; z-index:5; }
   #emptyHint div{ background:rgba(16,18,22,.82); border:1px dashed #4a5265; border-radius:10px; padding:16px 20px; max-width:340px; line-height:1.5; }
   #cropBar{ position:absolute; top:10px; left:50%; transform:translateX(-50%); z-index:20; display:none; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--accent); border-radius:8px; padding:8px 12px; box-shadow:0 8px 24px rgba(0,0,0,.5); }
+  #eraserBar{ position:absolute; top:10px; left:50%; transform:translateX(-50%); z-index:25; display:none; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--accent2); border-radius:8px; padding:8px 12px; box-shadow:0 8px 24px rgba(0,0,0,.5); }
+  #eraserBar input[type=range]{ width:130px; }
   #statusbar{ height:30px; display:flex; align-items:center; gap:16px; padding:0 12px; background:var(--panel); border-top:1px solid var(--line); color:var(--muted); font-size:12px; white-space:nowrap; overflow:hidden; }
   #statusbar b{ color:var(--text); font-weight:600; }
 

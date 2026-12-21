@@ -43,6 +43,9 @@
     <button class="toolBtn" id="toolCrop" title="Cortar la imagen seleccionada">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2"/></svg>Cortar
     </button>
+    <button class="toolBtn" id="toolEraser" title="Goma: borra partes de la imagen y deja fondo transparente (tecla E)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16.5 3.5l4 4L10 18H4l-1.5-4.5z"/><path d="M13 21h8"/></svg>Goma
+    </button>
     <div class="toolsSep"></div>
     <button class="toolBtn" id="toolText" title="Agregar texto (T)">
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h16v3h-6v12h3v3H7v-3h3V7H4z"/></svg>Texto
@@ -67,6 +70,13 @@
         <span>✂ Recorte: arrastra esquinas y bordes</span>
         <button id="cropCancel">Cancelar</button>
         <button id="cropApply" style="background:var(--accent);border-color:var(--accent);color:#fff">Aplicar corte</button>
+      </div>
+      <div id="eraserBar">
+        <span>Goma: dibuja sobre la imagen para borrar</span>
+        <label>Tamaño</label>
+        <input type="range" id="brushSize" min="8" max="180" step="2" value="48">
+        <b id="brushSizeVal">48 px</b>
+        <button id="eraserDone" style="background:var(--accent);border-color:var(--accent);color:#fff">Listo</button>
       </div>
     </div>
     <div id="statusbar">
