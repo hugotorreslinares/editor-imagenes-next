@@ -501,7 +501,7 @@ function updateStatus(){
   $("stSel").innerHTML = list.length>1 ? "<b>"+list.length+" capas</b> seleccionadas · arrastra una para moverlas todas" : (l ? "Capa: <b>"+escapeHtml(l.name)+"</b> · "+Math.round(l.w)+"×"+Math.round(l.h)+" · "+Math.round(l.x)+","+Math.round(l.y) : "");
   const bar=$("selBar");
   if(bar){
-    if(l && !crop){
+    if(l && !crop && !eraserActive && !cloneActive){
       bar.style.display="flex";
       $("selBarName").textContent= list.length>1? (list.length+" capas") : l.name;
       $("selCrop").style.display=(list.length===1 && l.type==="image" && !l.locked)?"":"none";
@@ -1255,6 +1255,12 @@ $("shareDesignBtn").addEventListener("click",async()=>{
 $("batchBtn").addEventListener("click",()=>$("batchInput").click());
 $("batchInput").addEventListener("change",e=>{ const fs=[...e.target.files]; e.target.value=""; if(fs.length) processBatch(fs); });
 $("rulersChk").addEventListener("change",e=>{ showRulers=e.target.checked; try{ localStorage.setItem("kwikeditReglas",showRulers?"1":"0"); }catch(err){} applyRulers(); });
+document.querySelectorAll("[data-sec-toggle]").forEach(btn=>{
+  btn.addEventListener("click",()=>{
+    const sec=btn.closest(".section");
+    if(sec){ sec.classList.toggle("collapsed"); persistirSecciones(); }
+  });
+});
 $("applyCanvasSize").addEventListener("click",()=>{
   const w=clamp(Math.round(+$("canvasW").value)||1080,50,4000);
   const h=clamp(Math.round(+$("canvasH").value)||1080,50,4000);
@@ -1511,6 +1517,19 @@ function addStickerLayer(emoji){
 }
 const PROJECTS_KEY="kwikeditProyectosV1";
 function loadProjects(){ try{ const a=JSON.parse(localStorage.getItem(PROJECTS_KEY)||"[]"); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function persistirSecciones(){
+  try{
+    const cerradas=[...document.querySelectorAll(".section.collapsed")].map(s=>s.dataset.sec).filter(Boolean);
+    localStorage.setItem("kwikeditSeccionesCerradas",JSON.stringify(cerradas));
+  }catch(e){}
+}
+function restaurarSecciones(){
+  try{
+    const raw=localStorage.getItem("kwikeditSeccionesCerradas");
+    const cerradas=raw===null? ["lote"] : JSON.parse(raw||"[]");
+    document.querySelectorAll("[data-sec]").forEach(s=>{ if(cerradas.includes(s.dataset.sec)) s.classList.add("collapsed"); });
+  }catch(e){}
+}
 function persistProjects(list){ try{ localStorage.setItem(PROJECTS_KEY,JSON.stringify(list)); return true; }catch(e){ return false; } }
 function makeThumb(){
   const tw=160, th=Math.max(1,Math.round(tw*canvasH/canvasW));
@@ -1835,6 +1854,7 @@ function init(){
   maybeShowWelcome();
   renderProjectList();
   applyRulers();
+  restaurarSecciones();
 }
 window.addEventListener("resize",()=>{ if(fitMode) applyDisplay(); });
 if(typeof ResizeObserver!=="undefined"){ const roFit=new ResizeObserver(()=>{ if(fitMode) applyDisplay(); }); roFit.observe($("workspace")); }
@@ -1974,8 +1994,8 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
 
   {/* Panel derecho */}
   <aside id="side">
-    <section className="section">
-      <h3>Lienzo</h3>
+    <section className="section" data-sec="lienzo">
+      <button type="button" className="secHead" data-sec-toggle="lienzo"><span>Lienzo</span><span className="secChevron">▾</span></button>
       <div className="field"><label>Tamaño predefinido</label>
         <select id="canvasPreset" style={{width:"100%"}}>
           <option value="1080x1080">Cuadrado 1080 × 1080</option>
@@ -2013,8 +2033,8 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
       <button id="btnExportPack" className="tt-below" data-tooltip="ZIP con tu imagen en tamaños para Instagram, historia, WhatsApp y Marketplace" style={{width:"100%",marginTop:"10px"}}>Descargar pack para redes (ZIP)</button>
     </section>
 
-    <section className="section">
-      <h3>Plantillas</h3>
+    <section className="section" data-sec="plantillas">
+      <button type="button" className="secHead" data-sec-toggle="plantillas"><span>Plantillas</span><span className="secChevron">▾</span></button>
       <div className="row2">
         <button data-tpl="post">Post cuadrado</button>
         <button data-tpl="story">Historia (vertical)</button>
@@ -2030,15 +2050,15 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
       <p className="hint" style={{marginTop:"8px"}}>Empiezas con un diseño listo y cambias textos y colores. Reemplaza el diseño actual (puedes deshacer con Ctrl+Z).</p>
     </section>
 
-    <section className="section">
-      <h3>Mis diseños</h3>
+    <section className="section" data-sec="disenos">
+      <button type="button" className="secHead" data-sec-toggle="disenos"><span>Mis diseños</span><span className="secChevron">▾</span></button>
       <button id="saveDesignBtn" style={{width:"100%"}}>Guardar diseño actual</button>
       <button id="shareDesignBtn" style={{width:"100%",marginTop:"8px"}}>Compartir por link</button>
       <div id="projectList" style={{marginTop:"10px",display:"flex",flexDirection:"column",gap:"8px"}}></div>
     </section>
 
-    <section className="section">
-      <h3>Fotos de producto (lote)</h3>
+    <section className="section" data-sec="lote">
+      <button type="button" className="secHead" data-sec-toggle="lote"><span>Fotos de producto (lote)</span><span className="secChevron">▾</span></button>
       <div className="row2">
         <div className="field" style={{margin:"0"}}><label>Tamaño</label>
           <select id="batchSize" style={{width:"100%"}}>
@@ -2053,13 +2073,13 @@ requestAnimationFrame(()=>{ applyDisplay(); drawCanvas(); });
       <input type="file" id="batchInput" accept="image/*" multiple hidden />
     </section>
 
-    <section className="section" id="propsSection">
-      <h3>Propiedades</h3>
+    <section className="section" id="propsSection" data-sec="propiedades">
+      <button type="button" className="secHead" data-sec-toggle="propiedades"><span>Propiedades</span><span className="secChevron">▾</span></button>
       <div id="props"><p className="hint">Selecciona una capa del lienzo o de la lista de capas para editarla: posición, tamaño, rotación, texto, colores y recorte.</p></div>
     </section>
 
-    <section className="section">
-      <h3>Capas</h3>
+    <section className="section" data-sec="capas">
+      <button type="button" className="secHead" data-sec-toggle="capas"><span>Capas</span><span className="secChevron">▾</span></button>
       <div id="layerList"></div>
       <p className="hint" style={{marginTop:"8px"}}>Arriba = capa superior. Arrastra para reordenar; usa el ojo para ocultar y el candado para bloquear.</p>
     </section>

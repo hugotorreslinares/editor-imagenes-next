@@ -49,9 +49,9 @@
   #emptyHint{ position:absolute; inset:0; display:none; align-items:center; justify-content:center; text-align:center; color:#aeb6c4; pointer-events:none; z-index:5; }
   #emptyHint div{ background:rgba(16,18,22,.82); border:1px dashed #4a5265; border-radius:10px; padding:16px 20px; max-width:340px; line-height:1.5; }
   #cropBar{ position:absolute; top:10px; left:50%; transform:translateX(-50%); z-index:20; display:none; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--accent); border-radius:8px; padding:8px 12px; box-shadow:0 8px 24px rgba(0,0,0,.5); }
-  #eraserBar{ position:absolute; top:10px; left:50%; transform:translateX(-50%); z-index:25; display:none; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--accent2); border-radius:8px; padding:8px 12px; box-shadow:0 8px 24px rgba(0,0,0,.5); }
+  #eraserBar{ position:absolute; top:56px; left:50%; transform:translateX(-50%); z-index:25; display:none; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--accent2); border-radius:8px; padding:8px 12px; box-shadow:0 8px 24px rgba(0,0,0,.5); }
   #eraserBar input[type=range]{ width:130px; }
-  #cloneBar{ position:absolute; top:10px; left:50%; transform:translateX(-50%); z-index:25; display:none; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--accent); border-radius:8px; padding:8px 12px; box-shadow:0 8px 24px rgba(0,0,0,.5); }
+  #cloneBar{ position:absolute; top:56px; left:50%; transform:translateX(-50%); z-index:25; display:none; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--accent); border-radius:8px; padding:8px 12px; box-shadow:0 8px 24px rgba(0,0,0,.5); }
   #cloneBar input[type=range]{ width:130px; }
   #statusbar{ height:30px; display:flex; align-items:center; gap:16px; padding:0 12px; background:var(--panel); border-top:1px solid var(--line); color:var(--muted); font-size:12px; white-space:nowrap; overflow:hidden; }
   #statusbar b{ color:var(--text); font-weight:600; }
@@ -115,7 +115,7 @@
   [data-tooltip].tt-right::after{ left:calc(100% + 10px); top:50%; bottom:auto; transform:translateY(-50%); }
   [data-tooltip].tt-left::after{ left:auto; right:calc(100% + 8px); top:50%; bottom:auto; transform:translateY(-50%); }
   /* ===== Barra de acciones rápidas ===== */
-  #selBar{ position:absolute; bottom:44px; left:50%; transform:translateX(-50%); z-index:30; display:none; align-items:center; gap:6px; flex-wrap:wrap; justify-content:center; max-width:94%; background:var(--panel); border:1px solid var(--accent); border-radius:10px; padding:8px 10px; box-shadow:0 10px 28px rgba(0,0,0,.5); }
+  #selBar{ position:absolute; top:10px; left:50%; transform:translateX(-50%); z-index:30; display:none; align-items:center; gap:6px; flex-wrap:wrap; justify-content:center; max-width:94%; background:var(--panel); border:1px solid var(--accent); border-radius:10px; padding:8px 10px; box-shadow:0 10px 28px rgba(0,0,0,.5); }
   #selBarName{ font-weight:700; margin-right:4px; max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #selBar button{ font-size:12px; padding:6px 9px; }
   /* ===== Pista al soltar archivos ===== */
@@ -126,6 +126,14 @@
   .qsBtn svg{ width:20px; height:20px; flex:none; }
   .qsBtn .qsT{ font-size:20px; font-weight:800; width:20px; text-align:center; flex:none; }
   .privacyBadge{ margin-left:auto; display:inline-flex; align-items:center; gap:5px; color:var(--accent); border:1px solid var(--line); border-radius:999px; padding:2px 9px; font-size:11px; white-space:nowrap; }
+  /* ===== Secciones colapsables ===== */
+  .secHead{ width:100%; display:flex; justify-content:space-between; align-items:center; background:none; border:none; padding:0; margin-bottom:10px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); cursor:pointer; }
+  .secHead:hover{ background:none; color:var(--text); }
+  .secChevron{ display:inline-block; transition:transform .15s ease; font-size:13px; }
+  .section.collapsed .secChevron{ transform:rotate(-90deg); }
+  .section.collapsed{ padding-top:12px; padding-bottom:12px; }
+  .section.collapsed > *:not(.secHead){ display:none !important; }
+  #side::after{ content:""; flex:none; height:18px; }
   /* ===== Reglas ===== */
   #stageWrap{ display:grid; grid-template-columns:24px auto; grid-template-rows:24px auto; flex:none; }
   #rulerCorner{ grid-area:1/1; width:24px; height:24px; background:var(--panel); display:block; }
