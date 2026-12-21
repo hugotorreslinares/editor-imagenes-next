@@ -23,4 +23,10 @@ El editor dentro de la extensión es la versión ligera (misma base vanilla del 
 
 Sin cuentas, sin analytics, sin servidores: todo corre en tu navegador.
 
+## Instagram
+
+En Instagram el clic derecho cae sobre un «div» encima de la foto, así que el menú normal de imagen no aparece. Para eso la extensión trae un script solo para instagram.com que, al hacer clic derecho en cualquier parte de una publicación, busca la etiqueta de imagen que hay debajo del cursor (en la pila de elementos de ese punto o dentro del artículo que la contiene) y abre esa foto en Kwikedit.
+
+Uso: clic derecho sobre la foto o su marco → «Buscar la foto bajo el cursor y editarla en Kwikedit». Si no encuentra ninguna foto ahí, abre el editor vacío para trabajar manualmente.
+
 Nota: los diseños guardados dentro de la extensión viven en su propio almacenamiento local, separados de la versión web (kwikedit.vercel.app). Para mover un diseño entre ambos, usa Guardar/Abrir proyecto (.json), o el enlace «Compartir» dentro de la web.

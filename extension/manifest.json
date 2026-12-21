@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Kwikedit — Editor de imágenes",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Edita imágenes al instante: lienzo por capas, recorte, textos, formas y filtros. Sin cuenta, gratis, tus archivos no salen de tu PC.",
   "action": {
     "default_popup": "popup.html",
@@ -16,6 +16,13 @@
   "background": {
     "service_worker": "background.js"
   },
+  "content_scripts": [
+    {
+      "matches": ["*://*.instagram.com/*", "*://instagram.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
   "permissions": [
     "activeTab",
     "contextMenus",

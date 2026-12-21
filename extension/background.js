@@ -1,9 +1,28 @@
+function abrirEditorConSrc(src){
+  var url=chrome.runtime.getURL("editor.html");
+  if(src) url+="?src="+encodeURIComponent(src);
+  chrome.tabs.create({ url: url });
+}
 chrome.runtime.onInstalled.addListener(function(){
-  chrome.contextMenus.create({ id: "kwikedit-editar-imagen", title: "Editar esta imagen en Kwikedit", contexts: ["image"] });
+  chrome.contextMenus.removeAll(function(){
+    chrome.contextMenus.create({ id: "kwikedit-editar-imagen", title: "Editar esta imagen en Kwikedit", contexts: ["image"] });
+    chrome.contextMenus.create({
+      id: "kwikedit-instagram",
+      title: "Buscar la foto bajo el cursor y editarla en Kwikedit",
+      contexts: ["all"],
+      documentUrlPatterns: ["*://*.instagram.com/*", "*://instagram.com/*"]
+    });
+  });
 });
-chrome.contextMenus.onClicked.addListener(function(info){
+chrome.contextMenus.onClicked.addListener(function(info, tab){
   if(info.menuItemId==="kwikedit-editar-imagen" && info.srcUrl){
-    chrome.tabs.create({ url: chrome.runtime.getURL("editor.html")+"?src="+encodeURIComponent(info.srcUrl) });
+    abrirEditorConSrc(info.srcUrl);
+  } else if(info.menuItemId==="kwikedit-instagram"){
+    var tabId=(tab && tab.id!=null) ? tab.id : info.tabId;
+    if(tabId==null){ abrirEditorConSrc(null); return; }
+    chrome.tabs.sendMessage(tabId, {type:"kwikedit-image-at-point"})
+      .then(function(res){ abrirEditorConSrc(res && res.src ? res.src : null); })
+      .catch(function(){ abrirEditorConSrc(null); });
   }
 });
 chrome.runtime.onMessage.addListener(function(msg, sender, sendResponse){
