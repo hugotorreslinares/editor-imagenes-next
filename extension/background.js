@@ -1,7 +1,17 @@
 function abrirEditorConSrc(src){
+  if(src && src.indexOf("data:")===0){
+    chrome.storage.local.set({kwikeditImgData:src},function(){
+      chrome.tabs.create({ url: chrome.runtime.getURL("editor.html") });
+    });
+    return;
+  }
   var url=chrome.runtime.getURL("editor.html");
   if(src) url+="?src="+encodeURIComponent(src);
   chrome.tabs.create({ url: url });
+}
+function pedirImagenInstagram(tabId){
+  return chrome.tabs.sendMessage(tabId,{type:"kwikedit-image-at-point"})
+    .then(function(res){ return res && res.src ? res.src : null; });
 }
 chrome.runtime.onInstalled.addListener(function(){
   chrome.contextMenus.removeAll(function(){
@@ -20,9 +30,14 @@ chrome.contextMenus.onClicked.addListener(function(info, tab){
   } else if(info.menuItemId==="kwikedit-instagram"){
     var tabId=(tab && tab.id!=null) ? tab.id : info.tabId;
     if(tabId==null){ abrirEditorConSrc(null); return; }
-    chrome.tabs.sendMessage(tabId, {type:"kwikedit-image-at-point"})
-      .then(function(res){ abrirEditorConSrc(res && res.src ? res.src : null); })
-      .catch(function(){ abrirEditorConSrc(null); });
+    pedirImagenInstagram(tabId)
+      .then(function(src){ abrirEditorConSrc(src); })
+      .catch(function(){
+        chrome.scripting.executeScript({target:{tabId:tabId}, files:["content.js"]})
+          .then(function(){ return pedirImagenInstagram(tabId); })
+          .then(function(src){ abrirEditorConSrc(src); })
+          .catch(function(){ abrirEditorConSrc(null); });
+      });
   }
 });
 chrome.runtime.onMessage.addListener(function(msg, sender, sendResponse){

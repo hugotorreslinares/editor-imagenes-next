@@ -179,6 +179,25 @@ function drawOverlay(){
     ovCtx.fillRect(pt[0]-hsC/2,pt[1]-hsC/2,hsC,hsC); ovCtx.strokeRect(pt[0]-hsC/2,pt[1]-hsC/2,hsC,hsC);
   });
   ovCtx.restore();
+  if(eraserActive && hoverPos){
+    const br=(brushDiaPx/2)/viewScale;
+    ovCtx.save();
+    ovCtx.beginPath(); ovCtx.arc(hoverPos.x,hoverPos.y,br,0,Math.PI*2);
+    ovCtx.fillStyle="rgba(242,163,60,.14)"; ovCtx.fill();
+    ovCtx.strokeStyle="rgba(17,24,39,.85)"; ovCtx.lineWidth=5/viewScale; ovCtx.stroke();
+    ovCtx.beginPath(); ovCtx.arc(hoverPos.x,hoverPos.y,br,0,Math.PI*2);
+    ovCtx.strokeStyle="#f2a33c"; ovCtx.lineWidth=2.5/viewScale; ovCtx.stroke();
+    ovCtx.strokeStyle="#f2a33c"; ovCtx.lineWidth=2/viewScale;
+    ovCtx.beginPath();
+    ovCtx.moveTo(hoverPos.x-br-10/viewScale,hoverPos.y); ovCtx.lineTo(hoverPos.x-br-3/viewScale,hoverPos.y);
+    ovCtx.moveTo(hoverPos.x+br+3/viewScale,hoverPos.y); ovCtx.lineTo(hoverPos.x+br+10/viewScale,hoverPos.y);
+    ovCtx.moveTo(hoverPos.x,hoverPos.y-br-10/viewScale); ovCtx.lineTo(hoverPos.x,hoverPos.y-br-3/viewScale);
+    ovCtx.moveTo(hoverPos.x,hoverPos.y+br+3/viewScale); ovCtx.lineTo(hoverPos.x,hoverPos.y+br+10/viewScale);
+    ovCtx.stroke();
+    ovCtx.beginPath(); ovCtx.arc(hoverPos.x,hoverPos.y,Math.max(1.6,2/viewScale),0,Math.PI*2);
+    ovCtx.fillStyle="#f2a33c"; ovCtx.fill(); ovCtx.strokeStyle="#ffffff"; ovCtx.lineWidth=1/viewScale; ovCtx.stroke();
+    ovCtx.restore();
+  }
   if(!l || !l.visible) return;
   const c=centerOf(l), hs=11/viewScale, off=30/viewScale;
   ovCtx.save(); ovCtx.translate(c.x,c.y); ovCtx.rotate((l.rot||0)*Math.PI/180); ovCtx.scale(l.flipX?-1:1, l.flipY?-1:1);
@@ -200,12 +219,6 @@ function drawOverlay(){
     });
   }
   ovCtx.restore();
-  if(eraserActive && hoverPos){
-    const br=(brushDiaPx/2)/viewScale;
-    ovCtx.save(); ovCtx.strokeStyle="#f2a33c"; ovCtx.lineWidth=1.5/viewScale;
-    ovCtx.beginPath(); ovCtx.arc(hoverPos.x,hoverPos.y,br,0,Math.PI*2); ovCtx.stroke();
-    ovCtx.restore();
-  }
   if(drag && drag.guides && (drag.guides.v!==null||drag.guides.h!==null)){
     ovCtx.save();
     ovCtx.strokeStyle="#f2a33c"; ovCtx.lineWidth=1.5/viewScale;
@@ -771,6 +784,7 @@ ovCv.addEventListener("pointermove",e=>{
   const p=ptrPos(e);
   hoverPos=p;
   if(!drag){
+    drawOverlay();
     drawRulers();
     if(eraserActive) ovCv.style.cursor="none";
     else if(crop) ovCv.style.cursor="crosshair";

@@ -26,6 +26,31 @@ function kwikeditFindImageAt(x, y){
   }
   return null;
 }
+function kwikeditViewportFallback(){
+  var best = null, bestArea = 0;
+  var imgs = document.querySelectorAll("img");
+  for(var i=0; i<imgs.length; i++){
+    var im = imgs[i];
+    var r = im.getBoundingClientRect();
+    if(r.width<40 || r.height<40) continue;
+    var ix = Math.max(0, Math.min(r.right, window.innerWidth) - Math.max(r.left, 0));
+    var iy = Math.max(0, Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0));
+    var area = ix*iy;
+    if(area>bestArea){ bestArea=area; best=im; }
+  }
+  return best ? (best.currentSrc || best.src || null) : null;
+}
+function kwikeditToDataUrl(url){
+  return fetch(url, {credentials:"include"})
+    .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.blob(); })
+    .then(function(b){ return new Promise(function(res){
+      var fr = new FileReader();
+      fr.onload = function(){ res(String(fr.result)); };
+      fr.onerror = function(){ res(null); };
+      fr.readAsDataURL(b);
+    }); })
+    .catch(function(){ return null; });
+}
 document.addEventListener("contextmenu", function(e){
   kwikeditLastPoint = {x: e.clientX, y: e.clientY};
   kwikeditLastSrc = kwikeditFindImageAt(e.clientX, e.clientY);
@@ -38,7 +63,11 @@ if(typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage){
         var fresh = kwikeditFindImageAt(kwikeditLastPoint.x, kwikeditLastPoint.y);
         if(fresh) src = fresh;
       }
-      sendResponse({src: src || null});
+      if(!src) src = kwikeditViewportFallback();
+      if(!src){ sendResponse({src: null}); return false; }
+      if(src.indexOf("data:")===0){ sendResponse({src: src}); return false; }
+      kwikeditToDataUrl(src).then(function(du){ sendResponse({src: du || src}); });
+      return true;
     }
     return false;
   });
