@@ -609,11 +609,36 @@ function readImageFile(file, replaceId){
 }
 
 /* ============ Recorte (crop) ============ */
+function bakePerspective(l){
+  const q=quadPoints(l);
+  const minX=Math.min(q.tl.x,q.tr.x,q.br.x,q.bl.x), maxX=Math.max(q.tl.x,q.tr.x,q.br.x,q.bl.x);
+  const minY=Math.min(q.tl.y,q.tr.y,q.br.y,q.bl.y), maxY=Math.max(q.tl.y,q.tr.y,q.br.y,q.bl.y);
+  const bw=Math.max(2,Math.round(maxX-minX)), bh=Math.max(2,Math.round(maxY-minY));
+  const s=l.srcR||{sw:l.imgW,sh:l.imgH};
+  const scaleF=clamp(s.sw/l.w||1,0.1,4);
+  const outW=clamp(Math.round(bw*scaleF),2,4000), outH=clamp(Math.round(bh*scaleF),2,4000);
+  const cv=document.createElement("canvas"); cv.width=outW; cv.height=outH;
+  const x=cv.getContext("2d");
+  x.translate(-minX*scaleF,-minY*scaleF); x.scale(scaleF,scaleF);
+  const prevOp=l.opacity; l.opacity=1;
+  drawWarped(x,l);
+  l.opacity=prevOp;
+  l.src=cv.toDataURL("image/png");
+  l.imgW=outW; l.imgH=outH; l.srcR={sx:0,sy:0,sw:outW,sh:outH};
+  l.x=Math.round(minX); l.y=Math.round(minY); l.w=bw; l.h=bh;
+  delete l.corners; l.rot=0;
+  ensureImg(l);
+}
 function startCrop(l){
   if(eraserActive) endEraser();
   if(cloneActive) endClone();
   if(!l||l.type!=="image") return;
-  crop={ id:l.id, base:clone(l.srcR||{sx:0,sy:0,sw:l.imgW,sh:l.imgH}), rect:clone(l.srcR||{sx:0,sy:0,sw:l.imgW,sh:l.imgH}) };
+  let preBake=null;
+  if(l.corners){
+    preBake={src:l.src,imgW:l.imgW,imgH:l.imgH,srcR:clone(l.srcR||null),x:l.x,y:l.y,w:l.w,h:l.h,corners:clone(l.corners),rot:l.rot||0};
+    bakePerspective(l);
+  }
+  crop={ id:l.id, base:clone(l.srcR||{sx:0,sy:0,sw:l.imgW,sh:l.imgH}), rect:clone(l.srcR||{sx:0,sy:0,sw:l.imgW,sh:l.imgH}), preBake:preBake };
   $("cropBar").style.display="flex";
   selectedId=l.id; drawCanvas(); renderLayers(); toolButtonsState();
   $("stHint").textContent="Recorte: arrastra esquinas/bordes o mueve el área · Enter = aplicar · Esc = cancelar";
@@ -641,7 +666,13 @@ function applyCrop(){
   }
   endCrop(); commitHistory(); renderAll();
 }
-function cancelCrop(){ endCrop(); renderAll(); }
+function cancelCrop(){
+  if(crop && crop.preBake){
+    const l=layers.find(x=>x.id===crop.id); const pb=crop.preBake;
+    if(l){ l.src=pb.src; l.imgW=pb.imgW; l.imgH=pb.imgH; l.srcR=pb.srcR; l.x=pb.x; l.y=pb.y; l.w=pb.w; l.h=pb.h; l.corners=pb.corners; l.rot=pb.rot; ensureImg(l); }
+  }
+  endCrop(); renderAll();
+}
 function endCrop(){
   crop=null; $("cropBar").style.display="none";
   $("stHint").textContent="Arrastrar: mover · Esquinas: redimensionar · Círculo superior: girar · Supr: eliminar";
