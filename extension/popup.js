@@ -10,3 +10,10 @@ document.getElementById("captureBtn").addEventListener("click",function(){
     window.close();
   });
 });
+document.getElementById("downloadBtn").addEventListener("click",function(){
+  aviso("Buscando la foto bajo el cursor…");
+  chrome.runtime.sendMessage({type:"descargar-foto-cursor"},function(res){
+    if(!res || !res.ok){ aviso((res && res.error) || "No se pudo descargar."); return; }
+    window.close();
+  });
+});
