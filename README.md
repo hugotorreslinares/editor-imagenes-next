@@ -9,11 +9,14 @@ Es una **PWA instalable**: el botón **«Instalar app»** de la cabecera (o el i
 ## Desarrollo
 
 ```bash
-npm install
-npm run dev
+bun install
+bun run dev
+bun run check   # tipos
+bun lint        # revisar el código
+bun fmt         # formato
 ```
 
-> Usar Node 20+ con npm. Con Bun 1.2.7 el `build` falla en la fase «Collecting page data» (bug del worker de Bun); el lockfile `bun.lock` queda como referencia.
+> `bun run build` corre `next build` con Node (como en Vercel). Con Bun 1.2.7 forzar el runtime de Bun (`--bun`) hacía fallar «Collecting page data»; `lanzar.sh` sigue usando npm en la Mac.
 
 Abrir http://localhost:3000
 
