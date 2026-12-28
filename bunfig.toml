@@ -1,0 +1,6 @@
+[lint]
+# la extensión de Chrome (extension/) usa la API global chrome
+globals = { chrome = "readonly" }
+
+[fmt]
+printWidth = 100

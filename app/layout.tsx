@@ -4,7 +4,8 @@ import RegisterSW from "@/components/RegisterSW";
 
 export const metadata: Metadata = {
   title: "Kwikedit — Editor de imágenes por capas",
-  description: "Kwikedit: editor de imágenes en el navegador. Lienzo, capas, recorte, textos y formas. Instalable y sin conexión.",
+  description:
+    "Kwikedit: editor de imágenes en el navegador. Lienzo, capas, recorte, textos y formas. Instalable y sin conexión.",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Kwikedit", statusBarStyle: "black-translucent" },
   icons: {
@@ -24,7 +25,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Lato:wght@400;700&family=Montserrat:wght@400;700&family=Open+Sans:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Poppins:wght@400;700&family=Roboto:wght@400;700&display=swap" rel="stylesheet" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Lato:wght@400;700&family=Montserrat:wght@400;700&family=Open+Sans:wght@400;700&family=Oswald:wght@400;700&family=Pacifico&family=Playfair+Display:wght@400;700&family=Poppins:wght@400;700&family=Roboto:wght@400;700&display=swap"
+          rel="stylesheet"
+        />
       </head>
       <body>
         {children}
