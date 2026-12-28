@@ -6,10 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "check": "bun check",
-    "lint": "bun lint",
-    "fmt": "bun fmt",
-    "fmt:check": "bun fmt --check"
+    "check": "bun check --no-script",
+    "lint": "bun lint --no-script",
+    "fmt": "bun fmt --no-script",
+    "fmt:check": "bun fmt --no-script --check"
   },
   "dependencies": {
     "next": "^15.3.0",
